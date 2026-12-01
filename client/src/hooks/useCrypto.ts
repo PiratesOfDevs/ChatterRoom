@@ -14,8 +14,10 @@ export interface UseCryptoReturn {
   encrypt: (plaintext: string) => Promise<string>;
   /** Decrypt a JSON-serialised encrypted payload back to plaintext. */
   decrypt: (payload: string) => Promise<string>;
-  /** Whether the crypto module has initialised successfully. */
+  /** Whether the room key is loaded and messages can be encrypted. */
   isReady: boolean;
+  /** Why the room key could not be loaded, or null. Never contains the key itself. */
+  error: string | null;
 }
 
 /** The room key formats that can appear in the URL hash fragment. */
@@ -114,31 +116,66 @@ export const decryptWithKey = async (key: CryptoKey, payload: string): Promise<s
   return new TextDecoder().decode(decrypted);
 };
 
+/** The outcome of loading a room key: either a key or an error, never both. */
+export interface RoomKeyState {
+  roomKey: CryptoKey | null;
+  error: string | null;
+}
+
+const EMPTY_ROOM_KEY_STATE: RoomKeyState = { roomKey: null, error: null };
+
+/**
+ * Start loading the room key for a hash and report the outcome once it settles.
+ *
+ * Returns a cancel function. After it is called, `onSettled` is never called,
+ * so a slow load for an old hash can't overwrite the key for a newer one.
+ *
+ * @param hash - The URL hash fragment without the leading `#`
+ * @param onSettled - Receives the loaded key, or an error message
+ * @returns A function that cancels the load
+ *
+ * @example
+ * ```ts
+ * useEffect(() => loadRoomKey(hash, setState), [hash]);
+ * ```
+ */
+export const loadRoomKey = (
+  hash: string,
+  onSettled: (state: RoomKeyState) => void,
+): (() => void) => {
+  let cancelled = false;
+
+  resolveRoomKey(hash).then(
+    (roomKey) => {
+      if (!cancelled) onSettled({ roomKey, error: null });
+    },
+    (err: unknown) => {
+      if (cancelled) return;
+      const message = err instanceof Error ? err.message : 'Failed to load the room key';
+      onSettled({ roomKey: null, error: message });
+    },
+  );
+
+  return () => {
+    cancelled = true;
+  };
+};
+
 /**
  * Custom hook for encrypting and decrypting chat messages using
  * a room key derived from the URL hash fragment.
  *
  * @param hashKey - The room key from the URL hash (64-char hex or 43-char base64url)
- * @returns Crypto utilities and readiness state
+ * @returns Crypto utilities, readiness and error state
  */
 export const useCrypto = (hashKey: string): UseCryptoReturn => {
-  const [keys, setKeys] = useState<CryptoKey | null>(null);
-  const [isReady, setIsReady] = useState(false);
+  const [{ roomKey: keys, error }, setRoomKeyState] = useState<RoomKeyState>(EMPTY_ROOM_KEY_STATE);
 
   useEffect(() => {
-    if (!hashKey) return;
-
-    const init = async () => {
-      try {
-        const roomKey = await resolveRoomKey(hashKey);
-        setKeys(roomKey);
-        setIsReady(true);
-      } catch (err) {
-        console.error('Failed to derive room key:', err);
-      }
-    };
-
-    void init();
+    // A new hash is a new room: drop the old key before loading the new one
+    setRoomKeyState(EMPTY_ROOM_KEY_STATE);
+    // Returning the cancel function makes React ignore this load once the hash changes or we unmount
+    return loadRoomKey(hashKey, setRoomKeyState);
   }, [hashKey]);
 
   const encrypt = useCallback(
@@ -157,5 +194,5 @@ export const useCrypto = (hashKey: string): UseCryptoReturn => {
     [keys],
   );
 
-  return { keys, encrypt, decrypt, isReady };
+  return { keys, encrypt, decrypt, isReady: keys !== null, error };
 };

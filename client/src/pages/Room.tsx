@@ -30,7 +30,13 @@ export const Room: React.FC = () => {
   // The key lives in the hash fragment so it's never sent to the server
   const encryptionKey = location.hash.slice(1);
 
-  const { keys, encrypt, decrypt, isReady: cryptoReady } = useCrypto(encryptionKey);
+  const {
+    keys,
+    encrypt,
+    decrypt,
+    isReady: cryptoReady,
+    error: cryptoError,
+  } = useCrypto(encryptionKey);
   const { sendMessage, connectionStatus, lastMessage } = useWebSocket(roomId ?? '');
   const { messages, userCount, addMessage, setUserCount, clearMessages } = useRoom();
   const settledUserCountRef = useRef<number | null>(null);
@@ -132,7 +138,7 @@ export const Room: React.FC = () => {
     navigate('/');
   };
 
-  if (!roomId || !encryptionKey) {
+  if (!roomId || !encryptionKey || cryptoError) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-900 text-white">
         <p className="text-red-400">Invalid room link.</p>

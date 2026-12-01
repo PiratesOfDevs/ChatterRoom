@@ -1,11 +1,13 @@
 import { webcrypto } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { deriveRoomKeyFromHash, generateRoomKey } from '@chatterroom/crypto';
 import {
   decryptWithKey,
   detectRoomKeyFormat,
   encryptWithKey,
+  loadRoomKey,
   resolveRoomKey,
+  type RoomKeyState,
 } from '../src/hooks/useCrypto';
 
 // CI runs Node 18, which has no global `crypto`
@@ -148,5 +150,59 @@ describe('resolveRoomKey (#21, #60)', () => {
 
   it('rejects an empty hash', async () => {
     await expect(resolveRoomKey('')).rejects.toThrow(/Invalid room key/);
+  });
+});
+
+describe('loadRoomKey (#21)', () => {
+  const settle = (hash: string): Promise<RoomKeyState> =>
+    new Promise((resolve) => {
+      loadRoomKey(hash, resolve);
+    });
+
+  it('reports a usable key and no error for a valid hash', async () => {
+    const state = await settle(HEX_KEY);
+
+    expect(state.error).toBeNull();
+    expect(state.roomKey).not.toBeNull();
+    const payload = await encryptWithKey(state.roomKey as CryptoKey, 'loaded');
+    expect(await decryptWithKey(state.roomKey as CryptoKey, payload)).toBe('loaded');
+  });
+
+  it('reports an error and no key for an invalid hash', async () => {
+    const state = await settle('hello');
+
+    expect(state.roomKey).toBeNull();
+    expect(state.error).toMatch(/Invalid room key/);
+  });
+
+  it('reports an error for an empty hash', async () => {
+    const state = await settle('');
+
+    expect(state.error).toMatch(/Invalid room key/);
+  });
+
+  it('never reports a load that was cancelled, e.g. because the hash changed', async () => {
+    const staleCallback = vi.fn();
+    const currentCallback = vi.fn();
+
+    const cancel = loadRoomKey(HEX_KEY, staleCallback);
+    loadRoomKey(HEX_KEY, currentCallback);
+    cancel();
+
+    // The uncancelled load finishing proves we waited long enough for both
+    await vi.waitFor(() => expect(currentCallback).toHaveBeenCalledOnce());
+    expect(staleCallback).not.toHaveBeenCalled();
+  });
+
+  it('never reports a cancelled load that failed', async () => {
+    const staleCallback = vi.fn();
+    const currentCallback = vi.fn();
+
+    const cancel = loadRoomKey('hello', staleCallback);
+    loadRoomKey('hello', currentCallback);
+    cancel();
+
+    await vi.waitFor(() => expect(currentCallback).toHaveBeenCalledOnce());
+    expect(staleCallback).not.toHaveBeenCalled();
   });
 });
