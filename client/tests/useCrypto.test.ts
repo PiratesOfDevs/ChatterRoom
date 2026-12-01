@@ -1,7 +1,12 @@
 import { webcrypto } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { deriveRoomKeyFromHash } from '@chatterroom/crypto';
-import { decryptWithKey, encryptWithKey } from '../src/hooks/useCrypto';
+import { deriveRoomKeyFromHash, generateRoomKey } from '@chatterroom/crypto';
+import {
+  decryptWithKey,
+  detectRoomKeyFormat,
+  encryptWithKey,
+  resolveRoomKey,
+} from '../src/hooks/useCrypto';
 
 // CI runs Node 18, which has no global `crypto`
 if (typeof globalThis.crypto === 'undefined') {
@@ -73,5 +78,75 @@ describe('useCrypto helpers (#21)', () => {
     const key = await deriveRoomKeyFromHash(HEX_KEY);
 
     await expect(decryptWithKey(key, 'not json')).rejects.toThrow();
+  });
+});
+
+describe('detectRoomKeyFormat (#21, #60)', () => {
+  it('recognises legacy 64-character hex keys in either case', () => {
+    expect(detectRoomKeyFormat(HEX_KEY)).toBe('hex');
+    expect(detectRoomKeyFormat(HEX_KEY.toUpperCase())).toBe('hex');
+  });
+
+  it('recognises 43-character base64url keys from generateRoomKey()', async () => {
+    expect(detectRoomKeyFormat(await generateRoomKey())).toBe('base64url');
+  });
+
+  it.each([
+    ['an empty hash', ''],
+    ['a short word', 'hello'],
+    ['63 hex characters', HEX_KEY.slice(1)],
+    ['65 hex characters', HEX_KEY + 'a'],
+    ['64 non-hex characters', 'z'.repeat(64)],
+    ['44 base64url characters', 'A'.repeat(44)],
+    ['standard base64 with + and /', '+/'.repeat(21) + 'A'],
+    ['padded base64', 'A'.repeat(43) + '='],
+  ])('rejects %s', (_label, hash) => {
+    expect(detectRoomKeyFormat(hash)).toBeNull();
+  });
+});
+
+describe('resolveRoomKey (#21, #60)', () => {
+  it('keeps legacy hex links working with keys from deriveRoomKeyFromHash', async () => {
+    const legacyKey = await deriveRoomKeyFromHash(HEX_KEY);
+    const resolvedKey = await resolveRoomKey(HEX_KEY);
+    const payload = await encryptWithKey(legacyKey, 'old link');
+
+    expect(await decryptWithKey(resolvedKey, payload)).toBe('old link');
+  });
+
+  it('lets two participants with the same base64url link read each other', async () => {
+    const roomKey = await generateRoomKey();
+    const aliceKey = await resolveRoomKey(roomKey);
+    const bobKey = await resolveRoomKey(roomKey);
+    const payload = await encryptWithKey(aliceKey, 'Ahoy from a base64url room 🏴‍☠️');
+
+    expect(await decryptWithKey(bobKey, payload)).toBe('Ahoy from a base64url room 🏴‍☠️');
+  });
+
+  it('gives different base64url links different keys', async () => {
+    const key = await resolveRoomKey(await generateRoomKey());
+    const otherKey = await resolveRoomKey(await generateRoomKey());
+    const payload = await encryptWithKey(key, 'secret');
+
+    await expect(decryptWithKey(otherKey, payload)).rejects.toThrow();
+  });
+
+  it('returns a key that cannot be exported', async () => {
+    const key = await resolveRoomKey(await generateRoomKey());
+
+    expect(key.extractable).toBe(false);
+  });
+
+  it('rejects an invalid hash without leaking it in the error message', async () => {
+    const badHash = 'not-a-real-room-key';
+    const error = await resolveRoomKey(badHash).catch((err: unknown) => err);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toMatch(/Invalid room key/);
+    expect((error as Error).message).not.toContain(badHash);
+  });
+
+  it('rejects an empty hash', async () => {
+    await expect(resolveRoomKey('')).rejects.toThrow(/Invalid room key/);
   });
 });

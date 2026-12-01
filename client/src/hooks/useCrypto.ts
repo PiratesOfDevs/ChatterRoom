@@ -1,5 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
-import { deriveRoomKeyFromHash, aesEncrypt, aesDecrypt, type AESEncryptedPayload } from '@chatterroom/crypto';
+import {
+  deriveRoomKeyFromHash,
+  importRoomKey,
+  aesEncrypt,
+  aesDecrypt,
+  type AESEncryptedPayload,
+} from '@chatterroom/crypto';
 
 export interface UseCryptoReturn {
   /** The derived CryptoKey, or null if not yet ready. */
@@ -11,6 +17,65 @@ export interface UseCryptoReturn {
   /** Whether the crypto module has initialised successfully. */
   isReady: boolean;
 }
+
+/** The room key formats that can appear in the URL hash fragment. */
+export type RoomKeyFormat = 'hex' | 'base64url';
+
+/** Legacy room links: 32 random bytes as 64 hex characters. */
+const HEX_KEY_PATTERN = /^[0-9a-fA-F]{64}$/;
+
+/** Room links from `generateRoomKey()` (#57): 32 bytes as 43 unpadded base64url characters. */
+const BASE64URL_KEY_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * Work out which format a room key from the URL hash is in.
+ *
+ * The two formats share characters (every hex digit is also valid base64url),
+ * so the exact length is what tells them apart.
+ *
+ * @param hash - The URL hash fragment without the leading `#`
+ * @returns The key format, or `null` if the hash is not a valid room key
+ *
+ * @example
+ * ```ts
+ * detectRoomKeyFormat('a1b2...'); // 'hex' for 64 hex characters
+ * detectRoomKeyFormat(await generateRoomKey()); // 'base64url'
+ * detectRoomKeyFormat('hello'); // null
+ * ```
+ */
+export const detectRoomKeyFormat = (hash: string): RoomKeyFormat | null => {
+  if (HEX_KEY_PATTERN.test(hash)) return 'hex';
+  if (BASE64URL_KEY_PATTERN.test(hash)) return 'base64url';
+  return null;
+};
+
+/**
+ * Turn the room key from the URL hash into an AES-GCM CryptoKey.
+ *
+ * Accepts both legacy 64-character hex keys and 43-character base64url keys.
+ * Everyone who opens the same link gets the same key, whichever format it uses.
+ *
+ * @param hash - The URL hash fragment without the leading `#`
+ * @returns A non-extractable AES-GCM CryptoKey for the room
+ * @throws If the hash is not a valid room key in either format
+ *
+ * @example
+ * ```ts
+ * const roomKey = await resolveRoomKey(location.hash.slice(1));
+ * ```
+ */
+export const resolveRoomKey = async (hash: string): Promise<CryptoKey> => {
+  switch (detectRoomKeyFormat(hash)) {
+    case 'hex':
+      return deriveRoomKeyFromHash(hash);
+    case 'base64url':
+      // Non-extractable, matching keys derived from hex links
+      return importRoomKey(hash, false);
+    default:
+      // Never include the hash in the message: it is the room's secret key
+      throw new Error('Invalid room key: expected 64 hex or 43 base64url characters');
+  }
+};
 
 /**
  * Encrypt a plaintext string with an AES-GCM room key.
@@ -53,7 +118,7 @@ export const decryptWithKey = async (key: CryptoKey, payload: string): Promise<s
  * Custom hook for encrypting and decrypting chat messages using
  * a room key derived from the URL hash fragment.
  *
- * @param hashKey - The hex-encoded key from the URL hash
+ * @param hashKey - The room key from the URL hash (64-char hex or 43-char base64url)
  * @returns Crypto utilities and readiness state
  */
 export const useCrypto = (hashKey: string): UseCryptoReturn => {
@@ -65,7 +130,7 @@ export const useCrypto = (hashKey: string): UseCryptoReturn => {
 
     const init = async () => {
       try {
-        const roomKey = await deriveRoomKeyFromHash(hashKey);
+        const roomKey = await resolveRoomKey(hashKey);
         setKeys(roomKey);
         setIsReady(true);
       } catch (err) {
