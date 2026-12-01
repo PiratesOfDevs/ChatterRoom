@@ -10,12 +10,12 @@ import {
 } from '@chatterroom/crypto';
 
 export interface UseCryptoReturn {
-  /** The derived CryptoKey, or null if not yet ready. */
-  keys: CryptoKey | null;
-  /** Encrypt a plaintext string; returns a JSON-serialised encrypted payload. */
-  encrypt: (plaintext: string) => Promise<string>;
-  /** Decrypt a JSON-serialised encrypted payload back to plaintext. */
-  decrypt: (payload: string) => Promise<string>;
+  /** The room's AES-GCM key, or null until it has loaded. */
+  roomKey: CryptoKey | null;
+  /** Encrypt a chat message; returns a JSON-serialised encrypted payload. Throws if the room key isn't ready. */
+  encryptMessage: (plaintext: string) => Promise<string>;
+  /** Decrypt a JSON-serialised encrypted payload back to the chat message. Throws if the room key isn't ready. */
+  decryptMessage: (payload: string) => Promise<string>;
   /** Whether the room key is loaded and messages can be encrypted. */
   isReady: boolean;
   /** Why the room key could not be loaded, or null. Never contains the key itself. */
@@ -209,7 +209,7 @@ export const loadKeyPair = (onReady: (keyPair: KeyPair) => void): (() => void) =
  * @returns Crypto utilities, readiness and error state, and the ECDH key pair
  */
 export const useCrypto = (hashKey: string): UseCryptoReturn => {
-  const [{ roomKey: keys, error }, setRoomKeyState] = useState<RoomKeyState>(EMPTY_ROOM_KEY_STATE);
+  const [{ roomKey, error }, setRoomKeyState] = useState<RoomKeyState>(EMPTY_ROOM_KEY_STATE);
   const [keyPair, setKeyPair] = useState<KeyPair | null>(null);
 
   // Once per mount: the key pair belongs to this participant, not to the room
@@ -222,21 +222,28 @@ export const useCrypto = (hashKey: string): UseCryptoReturn => {
     return loadRoomKey(hashKey, setRoomKeyState);
   }, [hashKey]);
 
-  const encrypt = useCallback(
+  const encryptMessage = useCallback(
     async (plaintext: string): Promise<string> => {
-      if (!keys) throw new Error('Crypto not ready');
-      return encryptWithKey(keys, plaintext);
+      if (!roomKey) throw new Error('Crypto not ready');
+      return encryptWithKey(roomKey, plaintext);
     },
-    [keys],
+    [roomKey],
   );
 
-  const decrypt = useCallback(
+  const decryptMessage = useCallback(
     async (payload: string): Promise<string> => {
-      if (!keys) throw new Error('Crypto not ready');
-      return decryptWithKey(keys, payload);
+      if (!roomKey) throw new Error('Crypto not ready');
+      return decryptWithKey(roomKey, payload);
     },
-    [keys],
+    [roomKey],
   );
 
-  return { keys, encrypt, decrypt, isReady: keys !== null, error, keyPair };
+  return {
+    roomKey,
+    encryptMessage,
+    decryptMessage,
+    isReady: roomKey !== null,
+    error,
+    keyPair,
+  };
 };

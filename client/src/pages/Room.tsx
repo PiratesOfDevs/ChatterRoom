@@ -31,9 +31,8 @@ export const Room: React.FC = () => {
   const encryptionKey = location.hash.slice(1);
 
   const {
-    keys,
-    encrypt,
-    decrypt,
+    encryptMessage,
+    decryptMessage,
     isReady: cryptoReady,
     error: cryptoError,
   } = useCrypto(encryptionKey);
@@ -98,7 +97,7 @@ export const Room: React.FC = () => {
         }
 
         if (parsed.type === 'chat' && typeof parsed.data === 'string' && cryptoReady) {
-          const plaintext = await decrypt(parsed.data);
+          const plaintext = await decryptMessage(parsed.data);
           if (!cancelled) {
             addMessage({
               id: crypto.randomUUID(),
@@ -118,11 +117,11 @@ export const Room: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [lastMessage, cryptoReady, decrypt, addMessage, setUserCount]);
+  }, [lastMessage, cryptoReady, decryptMessage, addMessage, setUserCount]);
 
   const handleSend = async (plaintext: string) => {
-    if (!cryptoReady || !keys) return;
-    const encrypted = await encrypt(plaintext);
+    if (!cryptoReady) return;
+    const encrypted = await encryptMessage(plaintext);
     sendMessage(JSON.stringify({ type: 'chat', data: encrypted }));
     addMessage({
       id: crypto.randomUUID(),
