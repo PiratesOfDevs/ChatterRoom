@@ -1,10 +1,17 @@
 import { webcrypto } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { deriveRoomKeyFromHash, generateRoomKey } from '@chatterroom/crypto';
+import {
+  deriveRoomKeyFromHash,
+  deriveSharedSecret,
+  exportPublicKey,
+  generateRoomKey,
+  type KeyPair,
+} from '@chatterroom/crypto';
 import {
   decryptWithKey,
   detectRoomKeyFormat,
   encryptWithKey,
+  loadKeyPair,
   loadRoomKey,
   resolveRoomKey,
   type RoomKeyState,
@@ -202,6 +209,52 @@ describe('loadRoomKey (#21)', () => {
     loadRoomKey('hello', currentCallback);
     cancel();
 
+    await vi.waitFor(() => expect(currentCallback).toHaveBeenCalledOnce());
+    expect(staleCallback).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadKeyPair (#21)', () => {
+  const generate = (): Promise<KeyPair> =>
+    new Promise((resolve) => {
+      loadKeyPair(resolve);
+    });
+
+  it('generates a P-256 ECDH key pair', async () => {
+    const { publicKey, privateKey } = await generate();
+
+    expect(publicKey.type).toBe('public');
+    expect(privateKey.type).toBe('private');
+    expect(publicKey.algorithm).toMatchObject({ name: 'ECDH', namedCurve: 'P-256' });
+    expect(privateKey.usages).toEqual(expect.arrayContaining(['deriveKey']));
+  });
+
+  it('generates a different key pair each time', async () => {
+    const first = await exportPublicKey((await generate()).publicKey);
+    const second = await exportPublicKey((await generate()).publicKey);
+
+    expect(first.x).not.toBe(second.x);
+  });
+
+  it('gives key pairs that two participants can agree a shared key with', async () => {
+    const alice = await generate();
+    const bob = await generate();
+    const aliceShared = await deriveSharedSecret(alice.privateKey, bob.publicKey);
+    const bobShared = await deriveSharedSecret(bob.privateKey, alice.publicKey);
+    const payload = await encryptWithKey(aliceShared, 'just between us');
+
+    expect(await decryptWithKey(bobShared, payload)).toBe('just between us');
+  });
+
+  it('never reports a key pair that was cancelled, e.g. because the component unmounted', async () => {
+    const staleCallback = vi.fn();
+    const currentCallback = vi.fn();
+
+    const cancel = loadKeyPair(staleCallback);
+    loadKeyPair(currentCallback);
+    cancel();
+
+    // The uncancelled generation finishing proves we waited long enough for both
     await vi.waitFor(() => expect(currentCallback).toHaveBeenCalledOnce());
     expect(staleCallback).not.toHaveBeenCalled();
   });

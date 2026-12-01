@@ -2,9 +2,11 @@ import { useEffect, useState, useCallback } from 'react';
 import {
   deriveRoomKeyFromHash,
   importRoomKey,
+  generateECDHKeyPair,
   aesEncrypt,
   aesDecrypt,
   type AESEncryptedPayload,
+  type KeyPair,
 } from '@chatterroom/crypto';
 
 export interface UseCryptoReturn {
@@ -18,6 +20,11 @@ export interface UseCryptoReturn {
   isReady: boolean;
   /** Why the room key could not be loaded, or null. Never contains the key itself. */
   error: string | null;
+  /**
+   * This participant's ECDH (P-256) key pair, generated on mount, or null until ready.
+   * Messages don't use it yet: it is here for a future key exchange between participants.
+   */
+  keyPair: KeyPair | null;
 }
 
 /** The room key formats that can appear in the URL hash fragment. */
@@ -162,14 +169,51 @@ export const loadRoomKey = (
 };
 
 /**
+ * Start generating an ECDH (P-256) key pair and report it once it is ready.
+ *
+ * Returns a cancel function. After it is called, `onReady` is never called,
+ * so an unmounted component never receives a key pair.
+ *
+ * @param onReady - Receives the generated key pair
+ * @returns A function that cancels the generation
+ *
+ * @example
+ * ```ts
+ * useEffect(() => loadKeyPair(setKeyPair), []);
+ * ```
+ */
+export const loadKeyPair = (onReady: (keyPair: KeyPair) => void): (() => void) => {
+  let cancelled = false;
+
+  generateECDHKeyPair().then(
+    (keyPair) => {
+      if (!cancelled) onReady(keyPair);
+    },
+    (err: unknown) => {
+      // Not fatal: chat only needs the room key, so the key pair just stays null
+      if (!cancelled) console.warn('Could not generate an ECDH key pair:', err);
+    },
+  );
+
+  return () => {
+    cancelled = true;
+  };
+};
+
+/**
  * Custom hook for encrypting and decrypting chat messages using
- * a room key derived from the URL hash fragment.
+ * a room key derived from the URL hash fragment. It also generates
+ * an ECDH key pair for this participant when it mounts.
  *
  * @param hashKey - The room key from the URL hash (64-char hex or 43-char base64url)
- * @returns Crypto utilities, readiness and error state
+ * @returns Crypto utilities, readiness and error state, and the ECDH key pair
  */
 export const useCrypto = (hashKey: string): UseCryptoReturn => {
   const [{ roomKey: keys, error }, setRoomKeyState] = useState<RoomKeyState>(EMPTY_ROOM_KEY_STATE);
+  const [keyPair, setKeyPair] = useState<KeyPair | null>(null);
+
+  // Once per mount: the key pair belongs to this participant, not to the room
+  useEffect(() => loadKeyPair(setKeyPair), []);
 
   useEffect(() => {
     // A new hash is a new room: drop the old key before loading the new one
@@ -194,5 +238,5 @@ export const useCrypto = (hashKey: string): UseCryptoReturn => {
     [keys],
   );
 
-  return { keys, encrypt, decrypt, isReady: keys !== null, error };
+  return { keys, encrypt, decrypt, isReady: keys !== null, error, keyPair };
 };
