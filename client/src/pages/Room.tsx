@@ -4,9 +4,16 @@ import { ChatWindow } from '../components/ChatWindow';
 import { MessageInput } from '../components/MessageInput';
 import { RoomHeader } from '../components/RoomHeader';
 import { observeChatViewport } from '../lib/chatViewport.js';
-import { useWebSocket } from '../hooks/useWebSocket';
+import { useWebSocket, isTerminalStatus, type TerminalStatus } from '../hooks/useWebSocket';
 import { useCrypto } from '../hooks/useCrypto';
 import { useRoom } from '../hooks/useRoom';
+
+/** What to tell the user when the server ends the connection for good. */
+const TERMINAL_NOTICES: Record<TerminalStatus, string> = {
+  'invalid-room': 'This room link is invalid.',
+  'room-full': 'This room is full. Try again later or start a new room.',
+  'room-closed': 'This room was closed after a period of inactivity. Start a new room to keep chatting.',
+};
 
 interface ServerMessage {
   type: string;
@@ -113,6 +120,19 @@ export const Room: React.FC = () => {
       cancelled = true;
     };
   }, [lastMessage, cryptoReady, decrypt, addMessage, setUserCount]);
+
+  // Explain a terminal disconnect (room full / closed for inactivity) once.
+  useEffect(() => {
+    if (!isTerminalStatus(connectionStatus)) return;
+    addMessage({
+      id: crypto.randomUUID(),
+      sender: 'System',
+      content: TERMINAL_NOTICES[connectionStatus],
+      timestamp: Date.now(),
+      isMine: false,
+      type: 'system',
+    });
+  }, [connectionStatus, addMessage]);
 
   const handleSend = async (plaintext: string) => {
     if (!cryptoReady || !keys) return;

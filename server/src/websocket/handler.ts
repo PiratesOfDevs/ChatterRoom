@@ -5,8 +5,11 @@ import { checkRateLimit } from '../middleware/rate-limiter.js';
 import { logger } from '../utils/logger.js';
 import { startHeartbeat } from './heartbeat.js';
 import { validateIncoming, type ClientMessage, type ValidationErrorCode } from './validator.js';
+import { CLOSE_CODES, CLOSE_REASONS } from './close-codes.js';
+import { loadRoomLimits } from '../config.js';
 
-const roomManager = new RoomManager();
+/** Process-wide room registry. Limits come from MAX_ROOM_PARTICIPANTS / ROOM_IDLE_TTL_MS. */
+export const roomManager = new RoomManager(loadRoomLimits());
 const leftSockets = new WeakSet<WebSocket>();
 
 /** Human-readable text for each validation error. Never includes client input. */
@@ -39,13 +42,20 @@ export const handleWebSocketConnection = (socket: WebSocket, req: FastifyRequest
   const clientIp = req.ip;
 
   if (!roomId) {
-    socket.close(4000, 'Missing room ID');
+    socket.close(CLOSE_CODES.MISSING_ROOM_ID, CLOSE_REASONS[CLOSE_CODES.MISSING_ROOM_ID]);
     return;
   }
 
+  // Enforce the room capacity before anything else is set up for this socket.
+  if (roomManager.joinRoom(roomId, socket) === 'full') {
+    logger.warn(`Rejected connection to full room ${roomId} from ${clientIp}`);
+    socket.close(CLOSE_CODES.ROOM_FULL, CLOSE_REASONS[CLOSE_CODES.ROOM_FULL]);
+    return;
+  }
   logger.info(`Client connected to room ${roomId} from ${clientIp}`);
-  roomManager.joinRoom(roomId, socket);
-  startHeartbeat(socket);
+
+  // A pong from any member counts as room activity, so live rooms are never reaped.
+  startHeartbeat(socket, () => touchIfMember(roomId, socket));
 
   socket.on('message', (raw: Buffer, isBinary: boolean) => {
     // Rate limiting
@@ -61,6 +71,7 @@ export const handleWebSocketConnection = (socket: WebSocket, req: FastifyRequest
       return;
     }
 
+    touchIfMember(roomId, socket);
     onMessage(roomId, socket, result.message);
   });
 
@@ -71,6 +82,11 @@ export const handleWebSocketConnection = (socket: WebSocket, req: FastifyRequest
   socket.on('error', (err) => {
     logger.error(`WebSocket error in room ${roomId}:`, err);
   });
+};
+
+/** Mark the room active, but only on behalf of a current member. */
+const touchIfMember = (roomId: string, socket: WebSocket): void => {
+  if (roomManager.isClientInRoom(roomId, socket)) roomManager.touch(roomId);
 };
 
 /**
@@ -84,7 +100,11 @@ export const onMessage = (roomId: string, sender: WebSocket, message: ClientMess
   switch (message.type) {
     case 'join':
       if (!roomManager.isClientInRoom(roomId, sender)) {
-        roomManager.joinRoom(roomId, sender);
+        // Re-join after 'leave' is capped too, so leave + join can't bypass the limit.
+        if (roomManager.joinRoom(roomId, sender) === 'full') {
+          sender.close(CLOSE_CODES.ROOM_FULL, CLOSE_REASONS[CLOSE_CODES.ROOM_FULL]);
+          return;
+        }
         leftSockets.delete(sender);
       }
       roomManager.broadcastToRoom(roomId, JSON.stringify(message), sender);

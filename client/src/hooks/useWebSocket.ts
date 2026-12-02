@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 
+/**
+ * Terminal statuses: the server closed the connection on purpose and
+ * reconnecting would not help (or would recreate a reaped room).
+ */
+export type TerminalStatus = 'invalid-room' | 'room-full' | 'room-closed';
+
 /** WebSocket connection status. */
-export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
+export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error' | TerminalStatus;
 
 export interface UseWebSocketReturn {
   /** Send a string message over the WebSocket. */
@@ -11,6 +17,33 @@ export interface UseWebSocketReturn {
   /** The last message received from the server. */
   lastMessage: string | null;
 }
+
+/** Application close codes sent by the relay (mirrors server/src/websocket/close-codes.ts). */
+export const CLOSE_CODES = {
+  MISSING_ROOM_ID: 4000,
+  ROOM_FULL: 4001,
+  ROOM_IDLE: 4002,
+} as const;
+
+/**
+ * Map a close code to a terminal status, or null if the client should reconnect.
+ */
+export const getTerminalStatus = (code: number): TerminalStatus | null => {
+  switch (code) {
+    case CLOSE_CODES.MISSING_ROOM_ID:
+      return 'invalid-room';
+    case CLOSE_CODES.ROOM_FULL:
+      return 'room-full';
+    case CLOSE_CODES.ROOM_IDLE:
+      return 'room-closed';
+    default:
+      return null;
+  }
+};
+
+/** Whether a status means the connection ended for good. */
+export const isTerminalStatus = (status: ConnectionStatus): status is TerminalStatus =>
+  status === 'invalid-room' || status === 'room-full' || status === 'room-closed';
 
 const MAX_RECONNECT_DELAY_MS = 30_000;
 const BASE_RECONNECT_DELAY_MS = 1_000;
@@ -35,7 +68,9 @@ export const getReconnectDelay = (attempt: number): number => {
 
 /**
  * Custom hook that manages a WebSocket connection to a chat room
- * with automatic exponential-backoff reconnection.
+ * with automatic exponential-backoff reconnection. It does not reconnect
+ * after a terminal close code (4000 invalid room, 4001 room full,
+ * 4002 room closed for inactivity).
  *
  * @param roomId - The room identifier to connect to
  * @returns WebSocket controls and state
@@ -66,9 +101,14 @@ export const useWebSocket = (roomId: string): UseWebSocketReturn => {
       };
       ws.onmessage = (event) => setLastMessage(event.data as string);
       ws.onerror = () => setConnectionStatus('error');
-      ws.onclose = () => {
+      ws.onclose = (event: CloseEvent) => {
         if (isUnmounted) {
           setConnectionStatus('disconnected');
+          return;
+        }
+        const terminal = getTerminalStatus(event.code);
+        if (terminal) {
+          setConnectionStatus(terminal);
           return;
         }
         setConnectionStatus('disconnected');

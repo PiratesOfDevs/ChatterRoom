@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
-import { handleWebSocketConnection } from './websocket/handler.js';
+import { handleWebSocketConnection, roomManager } from './websocket/handler.js';
 import { applySecurity } from './middleware/security.js';
 import { logger } from './utils/logger.js';
 
@@ -46,6 +46,12 @@ export const buildServer = async (options: ServerOptions = {}): Promise<FastifyI
   // Health check endpoint
   app.get('/health', async () => {
     return { status: 'ok', timestamp: Date.now() };
+  });
+
+  // Idle room reaper: runs while the server is up, stops on app.close()
+  roomManager.startReaper();
+  app.addHook('onClose', async () => {
+    roomManager.stopReaper();
   });
 
   // WebSocket routes (/ws/:roomId per spec, plus /ws?room=... for backward compatibility)

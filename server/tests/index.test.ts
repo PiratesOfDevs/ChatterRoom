@@ -235,5 +235,70 @@ describe('Fastify Server (#36)', () => {
 
     expect(closeCode).toBe(4000);
   });
+
+  describe('room capacity (#62)', () => {
+    const openSocket = (url: string) =>
+      new Promise<WebSocket>((resolve, reject) => {
+        const ws = new WebSocket(url);
+        ws.once('open', () => resolve(ws));
+        ws.once('error', reject);
+      });
+
+    const closeInfo = (ws: WebSocket) =>
+      new Promise<{ code: number; reason: string }>((resolve) => {
+        ws.once('close', (code, reason) => resolve({ code, reason: reason.toString() }));
+      });
+
+    it('closes the 51st connection to a room with 4001 "Room is full"', async () => {
+      app = await buildServer();
+      const address = await app.listen({ port: 0, host: '127.0.0.1' });
+      const url = `${address.replace('http://', 'ws://')}/ws/room-capacity`;
+
+      const members = await Promise.all(Array.from({ length: 50 }, () => openSocket(url)));
+
+      const extra = new WebSocket(url);
+      expect(await closeInfo(extra)).toEqual({ code: 4001, reason: 'Room is full' });
+
+      // Existing members are unaffected and a freed slot can be reused.
+      expect(members.every((m) => m.readyState === WebSocket.OPEN)).toBe(true);
+      const leaving = members.pop()!;
+      const left = closeInfo(leaving);
+      leaving.close();
+      await left;
+      const replacement = await openSocket(url);
+      expect(replacement.readyState).toBe(WebSocket.OPEN);
+
+      for (const m of [...members, replacement]) m.close();
+    });
+
+    it('caps re-joining after leave, so leave + join cannot bypass the limit', async () => {
+      app = await buildServer();
+      const address = await app.listen({ port: 0, host: '127.0.0.1' });
+      const url = `${address.replace('http://', 'ws://')}/ws/room-rejoin`;
+
+      const members = await Promise.all(Array.from({ length: 50 }, () => openSocket(url)));
+      const leaver = members[0];
+      leaver.send(JSON.stringify({ type: 'leave' }));
+
+      // Wait until the server has processed the leave by filling the freed slot.
+      let newcomer: WebSocket | undefined;
+      for (let i = 0; i < 20 && !newcomer; i++) {
+        await new Promise((r) => setTimeout(r, 25));
+        const candidate = new WebSocket(url);
+        const outcome = await Promise.race([
+          new Promise<'open'>((r) => candidate.once('open', () => r('open'))),
+          closeInfo(candidate).then(() => 'closed' as const),
+        ]);
+        if (outcome === 'open') newcomer = candidate;
+      }
+      expect(newcomer).toBeDefined();
+
+      const rejected = closeInfo(leaver);
+      leaver.send(JSON.stringify({ type: 'join' }));
+      expect(await rejected).toEqual({ code: 4001, reason: 'Room is full' });
+
+      for (const m of [...members.slice(1), newcomer!]) m.close();
+    });
+  });
     
 });

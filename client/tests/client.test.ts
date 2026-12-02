@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildWebSocketUrl, getReconnectDelay } from '../src/hooks/useWebSocket.js';
+import {
+  buildWebSocketUrl,
+  getReconnectDelay,
+  getTerminalStatus,
+  isTerminalStatus,
+} from '../src/hooks/useWebSocket.js';
 import { WebSocketClient } from '../src/lib/websocket.js';
 
 describe('Client WebSocket utilities (#20)', () => {
@@ -23,6 +28,28 @@ describe('Client WebSocket utilities (#20)', () => {
       expect(getReconnectDelay(1)).toBe(2000);
       expect(getReconnectDelay(2)).toBe(4000);
       expect(getReconnectDelay(10)).toBe(30_000);
+    });
+  });
+
+  describe('terminal close codes (#62)', () => {
+    it('maps the relay close codes to terminal statuses', () => {
+      expect(getTerminalStatus(4000)).toBe('invalid-room');
+      expect(getTerminalStatus(4001)).toBe('room-full');
+      expect(getTerminalStatus(4002)).toBe('room-closed');
+    });
+
+    it('keeps reconnecting for normal and abnormal closes', () => {
+      for (const code of [1000, 1001, 1006, 1011, 4999]) {
+        expect(getTerminalStatus(code)).toBeNull();
+      }
+    });
+
+    it('recognises terminal statuses', () => {
+      expect(isTerminalStatus('room-full')).toBe(true);
+      expect(isTerminalStatus('room-closed')).toBe(true);
+      expect(isTerminalStatus('invalid-room')).toBe(true);
+      expect(isTerminalStatus('disconnected')).toBe(false);
+      expect(isTerminalStatus('connected')).toBe(false);
     });
   });
 

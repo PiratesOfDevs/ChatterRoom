@@ -21,9 +21,21 @@ Key from URL Hash (#)                                                           
 
 2. **Server (`/server`)**:
    - Fastify HTTP and WebSocket (`ws`) service.
-   - In-memory `RoomManager` mapping `roomId -> Set<WebSocket>`.
+   - In-memory `RoomManager` mapping `roomId -> { clients: Set<WebSocket>, lastActivity }`.
    - Dispatches incoming encrypted payloads to active room peers.
    - Destroys room state instantly when member count reaches zero.
+   - Caps each room at `MAX_ROOM_PARTICIPANTS` (default 50). The check runs before a join, both on connect and on a `join` message after `leave`.
+   - Idle reaper: a timer sweeps rooms and destroys any with no activity for `ROOM_IDLE_TTL_MS` (default 5 min). Activity is a valid message or a heartbeat pong from any member, so rooms with live clients are never reaped.
+
+### WebSocket close codes
+
+| Code | Reason | Client behaviour |
+|---|---|---|
+| `4000` | Missing room ID | Stop reconnecting; show "invalid room" |
+| `4001` | Room is full | Stop reconnecting; show "room is full" |
+| `4002` | Room closed for inactivity | Stop reconnecting; show "room closed" (reconnecting would recreate the room) |
+
+Any other close code (network drop, server restart) triggers the client's exponential-backoff reconnect.
 
 3. **Crypto Layer (`/packages/crypto`)**:
    - Standalone library wrapping standard Web Crypto API calls.
