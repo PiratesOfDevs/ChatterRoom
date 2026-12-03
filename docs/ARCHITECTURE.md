@@ -37,6 +37,37 @@ Key from URL Hash (#)                                                           
 
 Any other close code (network drop, server restart) triggers the client's exponential-backoff reconnect.
 
+### WebSocket error frames
+
+Recoverable problems are reported with a structured frame, and clients should branch on `code`, never on `message`:
+
+```json
+{ "type": "error", "code": "INVALID_PAYLOAD", "message": "Malformed JSON" }
+```
+
+| `code` | When | Connection |
+|---|---|---|
+| `INVALID_PAYLOAD` | Malformed JSON, wrong shape or unknown type, binary frame, or frame > 64 KB. `message` gives the specific reason. | Stays open |
+| `RATE_LIMITED` | More than 30 messages in 10 s from one IP | Stays open |
+| `ROOM_FULL` | Joining a room that has `MAX_ROOM_PARTICIPANTS` members (on connect or via `join`) | Followed by close `4001` |
+
+`message` is always server-defined text and never echoes client input.
+
+### Health and telemetry
+
+`GET /health` returns aggregate, ephemeral counters only, never room IDs, IPs or payloads:
+
+```json
+{ "status": "ok", "timestamp": 1764748800000, "version": "0.1.0",
+  "uptimeSeconds": 3605, "activeRooms": 12, "totalConnections": 87 }
+```
+
+`totalConnections` counts every open WebSocket, including sockets that sent `leave`. The response is sent with `Cache-Control: no-store`.
+
+### Logging
+
+Server logs never contain client IPs, room IDs or payloads. Rooms appear as `room#<8 hex>`, a salted SHA-256 tag that is stable within one process run (so log lines can be correlated) but changes on every restart and can't be reversed into the room ID.
+
 3. **Crypto Layer (`/packages/crypto`)**:
    - Standalone library wrapping standard Web Crypto API calls.
    - Key generation, ECDH P-256 derivation, and AES-256-GCM encryption/decryption routines.

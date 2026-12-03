@@ -6,27 +6,29 @@ import { logger } from '../utils/logger.js';
 import { startHeartbeat } from './heartbeat.js';
 import { validateIncoming, type ClientMessage, type ValidationErrorCode } from './validator.js';
 import { CLOSE_CODES, CLOSE_REASONS } from './close-codes.js';
+import { ERROR_CODES, sendError } from './errors.js';
 import { loadRoomLimits } from '../config.js';
+import { roomTag } from '../utils/log-safe.js';
 
 /** Process-wide room registry. Limits come from MAX_ROOM_PARTICIPANTS / ROOM_IDLE_TTL_MS. */
 export const roomManager = new RoomManager(loadRoomLimits());
 const leftSockets = new WeakSet<WebSocket>();
 
-/** Human-readable text for each validation error. Never includes client input. */
-const ERROR_MESSAGES: Record<ValidationErrorCode, string> = {
+/**
+ * The specific reason for each validation failure. All of them are reported
+ * to the client as code INVALID_PAYLOAD; the reason goes in `message`.
+ * Never includes client input.
+ */
+const VALIDATION_MESSAGES: Record<ValidationErrorCode, string> = {
   INVALID_JSON: 'Malformed JSON',
   INVALID_SHAPE: 'Invalid message format',
   PAYLOAD_TOO_LARGE: 'Payload too large',
 };
 
-const sendError = (socket: WebSocket, message: string, code?: ValidationErrorCode): void => {
-  if (socket.readyState === socket.OPEN) {
-    const frame =
-      code === undefined
-        ? { type: 'error', data: message }
-        : { type: 'error', code, data: message };
-    socket.send(JSON.stringify(frame));
-  }
+/** Tell the client the room is full, then close with 4001. */
+const rejectFullRoom = (socket: WebSocket): void => {
+  sendError(socket, ERROR_CODES.ROOM_FULL);
+  socket.close(CLOSE_CODES.ROOM_FULL, CLOSE_REASONS[CLOSE_CODES.ROOM_FULL]);
 };
 
 /**
@@ -39,6 +41,7 @@ export const handleWebSocketConnection = (socket: WebSocket, req: FastifyRequest
   const paramRoomId = (req.params as { roomId?: string } | undefined)?.roomId;
   const url = new URL(req.url, 'http://localhost');
   const roomId = paramRoomId || url.searchParams.get('room');
+  // Used only for rate limiting. Never logged or exposed (issue #61).
   const clientIp = req.ip;
 
   if (!roomId) {
@@ -48,11 +51,11 @@ export const handleWebSocketConnection = (socket: WebSocket, req: FastifyRequest
 
   // Enforce the room capacity before anything else is set up for this socket.
   if (roomManager.joinRoom(roomId, socket) === 'full') {
-    logger.warn(`Rejected connection to full room ${roomId} from ${clientIp}`);
-    socket.close(CLOSE_CODES.ROOM_FULL, CLOSE_REASONS[CLOSE_CODES.ROOM_FULL]);
+    logger.warn(`Rejected connection to full ${roomTag(roomId)}`);
+    rejectFullRoom(socket);
     return;
   }
-  logger.info(`Client connected to room ${roomId} from ${clientIp}`);
+  logger.info(`Client connected to ${roomTag(roomId)}`);
 
   // A pong from any member counts as room activity, so live rooms are never reaped.
   startHeartbeat(socket, () => touchIfMember(roomId, socket));
@@ -60,14 +63,14 @@ export const handleWebSocketConnection = (socket: WebSocket, req: FastifyRequest
   socket.on('message', (raw: Buffer, isBinary: boolean) => {
     // Rate limiting
     if (!checkRateLimit(clientIp)) {
-      sendError(socket, 'Rate limit exceeded');
+      sendError(socket, ERROR_CODES.RATE_LIMITED);
       return;
     }
 
     // Validate size, JSON and exact shape before anything is relayed
     const result = validateIncoming(raw, isBinary);
     if (!result.ok) {
-      sendError(socket, ERROR_MESSAGES[result.code], result.code);
+      sendError(socket, ERROR_CODES.INVALID_PAYLOAD, VALIDATION_MESSAGES[result.code]);
       return;
     }
 
@@ -80,7 +83,7 @@ export const handleWebSocketConnection = (socket: WebSocket, req: FastifyRequest
   });
 
   socket.on('error', (err) => {
-    logger.error(`WebSocket error in room ${roomId}:`, err);
+    logger.error(`WebSocket error in ${roomTag(roomId)}: ${err.message}`);
   });
 };
 
@@ -102,7 +105,7 @@ export const onMessage = (roomId: string, sender: WebSocket, message: ClientMess
       if (!roomManager.isClientInRoom(roomId, sender)) {
         // Re-join after 'leave' is capped too, so leave + join can't bypass the limit.
         if (roomManager.joinRoom(roomId, sender) === 'full') {
-          sender.close(CLOSE_CODES.ROOM_FULL, CLOSE_REASONS[CLOSE_CODES.ROOM_FULL]);
+          rejectFullRoom(sender);
           return;
         }
         leftSockets.delete(sender);
@@ -139,7 +142,7 @@ export const onMessage = (roomId: string, sender: WebSocket, message: ClientMess
  * @param socket - The disconnecting WebSocket
  */
 export const onClose = (roomId: string, socket: WebSocket): void => {
-  logger.info(`Client disconnected from room ${roomId}`);
+  logger.info(`Client disconnected from ${roomTag(roomId)}`);
   if (!leftSockets.has(socket)) {
     roomManager.leaveRoom(roomId, socket);
   }

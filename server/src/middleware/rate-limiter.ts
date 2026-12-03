@@ -31,6 +31,14 @@ export const checkRateLimit = (ip: string): boolean => {
 };
 
 /**
+ * Forget all rate-limit state. Intended for tests, which all connect from
+ * 127.0.0.1 and would otherwise share one budget across test cases.
+ */
+export const resetRateLimits = (): void => {
+  rateLimitMap.clear();
+};
+
+/**
  * Clean up stale entries from the rate limit map.
  * Should be called periodically to prevent memory leaks.
  */

@@ -255,7 +255,7 @@ const runTier = async (n, wsUrl, serverPid) => {
       ws.on('message', (raw) => {
         const s = raw.toString();
         if (s.charCodeAt(9) !== 99 /* 'c' of "chat" */) {
-          if (s.includes('Rate limit')) counters.rateLimited++;
+          if (s.includes('"code":"RATE_LIMITED"')) counters.rateLimited++;
           return;
         }
         const msg = JSON.parse(s);
