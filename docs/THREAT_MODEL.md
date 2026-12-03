@@ -30,5 +30,5 @@
 - **Not yet mitigated**: an attacker opening many *different* rooms from one IP (each under the cap, auto-answering pings). A global room cap and a per-IP connection cap are planned as a follow-up.
 
 ## 3. Residual Risks & Non-Goals
-- **Traffic Analysis**: Relay observes message count, payload sizes, and connection timestamps.
+- **Traffic Analysis**: Relay observes message count, payload sizes, and connection timestamps. It doesn't write client IPs or room IDs to logs (rooms are logged as salted, per-process `room#<tag>` hashes), and `/health` exposes only aggregate counts. Client IPs are held in memory only for rate limiting.
 - **Endpoint Compromise**: If a user's machine/browser is compromised (malware, screen recording), plaintext in DOM is readable.

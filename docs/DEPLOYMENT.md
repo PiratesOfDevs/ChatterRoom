@@ -9,7 +9,7 @@ pnpm dev
 
 - Web UI: `http://localhost:5173`
 - Relay Server: `http://localhost:3001`
-- Health check: `GET http://localhost:3001/health`
+- Health check: `GET http://localhost:3001/health`. It returns `status`, `timestamp`, `version`, `uptimeSeconds`, `activeRooms` and `totalConnections`: counts only, no room IDs or IPs. Suitable for uptime monitors and container health checks.
 
 ## Docker Deployment
 

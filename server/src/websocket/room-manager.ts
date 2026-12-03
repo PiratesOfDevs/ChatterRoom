@@ -1,5 +1,6 @@
 import type { WebSocket } from 'ws';
 import { logger } from '../utils/logger.js';
+import { roomTag } from '../utils/log-safe.js';
 import { DEFAULT_MAX_ROOM_PARTICIPANTS, DEFAULT_ROOM_IDLE_TTL_MS } from '../config.js';
 import { CLOSE_CODES, CLOSE_REASONS } from './close-codes.js';
 
@@ -65,19 +66,19 @@ export class RoomManager {
     let room = this.rooms.get(roomId);
     if (room?.clients.has(client)) return 'already-joined';
     if (!this.canJoin(roomId, client)) {
-      logger.warn(`Room ${roomId} is full (${this.maxParticipants}); join refused`);
+      logger.warn(`${roomTag(roomId)} is full (${this.maxParticipants}); join refused`);
       return 'full';
     }
 
     if (!room) {
       room = { clients: new Set(), lastActivity: this.now() };
       this.rooms.set(roomId, room);
-      logger.info(`Room ${roomId} created`);
+      logger.info(`${roomTag(roomId)} created`);
     }
 
     room.clients.add(client);
     room.lastActivity = this.now();
-    logger.info(`Client joined room ${roomId} (${room.clients.size} users)`);
+    logger.info(`Client joined ${roomTag(roomId)} (${room.clients.size} users)`);
     return 'joined';
   }
 
@@ -92,11 +93,11 @@ export class RoomManager {
     if (!room) return;
 
     room.clients.delete(client);
-    logger.info(`Client left room ${roomId} (${room.clients.size} users remaining)`);
+    logger.info(`Client left ${roomTag(roomId)} (${room.clients.size} users remaining)`);
 
     if (room.clients.size === 0) {
       this.rooms.delete(roomId);
-      logger.info(`Room ${roomId} destroyed`);
+      logger.info(`${roomTag(roomId)} destroyed`);
     }
   }
 
@@ -191,7 +192,7 @@ export class RoomManager {
 
       this.rooms.delete(roomId);
       reaped.push(roomId);
-      logger.info(`Room ${roomId} reaped after ${idleMs} ms idle (${room.clients.size} sockets)`);
+      logger.info(`${roomTag(roomId)} reaped after ${idleMs} ms idle (${room.clients.size} sockets)`);
 
       for (const client of room.clients) {
         try {
@@ -201,7 +202,7 @@ export class RoomManager {
             client.terminate();
           }
         } catch (err) {
-          logger.error(`Failed to close socket while reaping room ${roomId}:`, err);
+          logger.error(`Failed to close socket while reaping ${roomTag(roomId)}:`, err);
         }
       }
     }

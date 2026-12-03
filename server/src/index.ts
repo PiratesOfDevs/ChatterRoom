@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
@@ -7,6 +8,35 @@ import { applySecurity } from './middleware/security.js';
 import { logger } from './utils/logger.js';
 
 const DEFAULT_PORT = 3001;
+
+/**
+ * Read the server version from server/package.json. Works from src/ (tsx,
+ * vitest) and dist/ (node, Docker), since both sit one level below it.
+ */
+export const readServerVersion = (
+  packageJsonUrl: URL = new URL('../package.json', import.meta.url),
+): string => {
+  try {
+    const { version } = JSON.parse(readFileSync(packageJsonUrl, 'utf8')) as { version?: unknown };
+    return typeof version === 'string' && version.length > 0 ? version : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+};
+
+const SERVER_VERSION = readServerVersion();
+
+/**
+ * Body of GET /health. Aggregate counts only: never room IDs, IPs or payloads (issue #61).
+ */
+export interface HealthResponse {
+  status: 'ok';
+  timestamp: number;
+  version: string;
+  uptimeSeconds: number;
+  activeRooms: number;
+  totalConnections: number;
+}
 
 /**
  * Parse and validate a TCP port number, falling back to the default port.
@@ -43,9 +73,18 @@ export const buildServer = async (options: ServerOptions = {}): Promise<FastifyI
   // Register WebSocket plugin
   await app.register(websocket);
 
-  // Health check endpoint
-  app.get('/health', async () => {
-    return { status: 'ok', timestamp: Date.now() };
+  // Health check + ephemeral runtime telemetry (counts only, no identifiers)
+  app.get('/health', async (_req, reply): Promise<HealthResponse> => {
+    reply.header('Cache-Control', 'no-store');
+    return {
+      status: 'ok',
+      timestamp: Date.now(),
+      version: SERVER_VERSION,
+      uptimeSeconds: Math.floor(process.uptime()),
+      activeRooms: roomManager.getRoomCount(),
+      // Every open WebSocket, including sockets that sent 'leave' and are roomless.
+      totalConnections: app.websocketServer.clients.size,
+    };
   });
 
   // Idle room reaper: runs while the server is up, stops on app.close()
