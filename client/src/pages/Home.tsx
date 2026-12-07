@@ -7,6 +7,7 @@ import { FeaturesSection } from '../components/landing/FeaturesSection';
 import { TechStackSection } from '../components/landing/TechStackSection';
 import { CrewSection } from '../components/landing/CrewSection';
 import { SideRailNav } from '../components/landing/SideRailNav';
+import { WoodenButton } from '../components/landing/WoodenButton';
 
 
 
@@ -58,20 +59,16 @@ export const Home: React.FC = () => {
       <AnimatedOceanBackground section={section} />
       {section === 0 && (
         <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-5 sm:px-12">
-          <span className="text-xl font-extrabold tracking-tight">
+          <span className="text-2xl font-extrabold tracking-tight text-slate-50 sm:text-3xl">
             🏴‍☠️ Chatter<span className="text-amber-400">Room</span>
           </span>
-          <button
-            type="button"
-            onClick={handleCreateRoom}
-            className="rounded-lg bg-amber-500 px-5 py-2 font-semibold text-[#0B111A] transition hover:bg-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B111A]"
-          >
+          <WoodenButton variant="plaque" onClick={handleCreateRoom}>
             Try it
-          </button>
+          </WoodenButton>
         </header>
       )}
     {/* Hero  */}
-    {section === 0 && <HeroSection onExplore={() => setSection(1)} />}
+    {section === 0 && <HeroSection onSetSail={handleCreateRoom} onExplore={() => setSection(1)} />}
     {/* Side rails and the sections after the hero, placed between the rails */}
     {section > 0 && <SideRailNav section={section} onNavigate={setSection} onTryIt={handleCreateRoom} />}
     <div className="absolute inset-y-0 left-12 right-12 md:left-20 md:right-20">

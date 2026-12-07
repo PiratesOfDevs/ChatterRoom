@@ -1,35 +1,45 @@
 import React from 'react';
+import { WoodenButton } from './WoodenButton';
 
 interface AboutSectionProps {
   onTryIt: () => void;
 }
 
-/** About section: what ChatterRoom is, with island props sweeping in from the left and a Try it button. */
-export const AboutSection: React.FC<AboutSectionProps> = ({ onTryIt }) => (
-  <>
-    {/* Palm, bottle and leaves sweep in from the left (desktop only) */}
-    <div className="pointer-events-none absolute inset-0 z-10 hidden md:block" aria-hidden="true">
-      <img src="/landing/palm.svg" alt="" className="landing-sweep-in absolute bottom-0 left-[2%] w-[26vw] max-w-[380px] [animation-delay:100ms]" />
-      <div className="landing-sweep-in absolute bottom-[10%] left-[22%] w-[13vw] max-w-[200px] [animation-delay:250ms]">
-        <img src="/landing/bottle.png" alt="" className="landing-bob w-full drop-shadow-[0_8px_14px_rgba(0,0,0,0.5)]" />
-      </div>
-      <img src="/landing/leaves.svg" alt="" className="landing-sweep-in absolute -bottom-2 -left-4 w-[40vw] max-w-[600px] [animation-duration:1.5s]" />
-    </div>
+const STEPS = [
+  { title: 'Create a room', text: 'Your browser makes a fresh secret key. The server never sees it.' },
+  { title: 'Share the link', text: 'The key rides after the # in the link, a part browsers never send to the server.' },
+  { title: 'Talk, then leave', text: 'Messages are encrypted before they leave your browser. When the crew leaves, the room is gone.' },
+];
 
-    <section className="absolute inset-0 z-10 flex flex-col justify-end gap-5 bg-gradient-to-t from-[#0B111A] via-[#0B111A]/80 to-transparent px-6 pb-16 sm:px-12 md:left-1/2 md:justify-center md:bg-none md:pb-0 md:pr-16">
-      <p className="text-sm font-semibold text-amber-400">What is ChatterRoom?</p>
-      <h2 className="text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">Chat that sinks without a trace.</h2>
-      <p className="max-w-xl text-lg text-slate-300">
-        ChatterRoom is an end-to-end encrypted, zero-storage chat. Open a room, share the link, talk. Messages are
-        encrypted in your browser, and the room is gone once everyone leaves.
-      </p>
-      <button
-        type="button"
-        onClick={onTryIt}
-        className="w-fit rounded-xl bg-amber-500 px-8 py-3 text-lg font-bold text-[#0B111A] transition hover:-translate-y-0.5 hover:bg-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-      >
+/** About section: what ChatterRoom is and how it works, beside the floating message bottle drawn by the ocean background. */
+export const AboutSection: React.FC<AboutSectionProps> = ({ onTryIt }) => (
+  <section className="absolute inset-0 z-10 flex flex-col justify-end bg-gradient-to-t from-[#0B111A] from-50% via-[#0B111A]/80 to-transparent px-6 pb-12 sm:px-12 md:left-[56%] md:justify-center md:bg-none md:pb-0 md:pl-0 md:pr-14 md:pt-24">
+    <div className="landing-fade-in" style={{ animationDelay: '900ms' }}>
+      <p className="text-sm font-semibold uppercase tracking-[0.2em] text-amber-400">What is ChatterRoom?</p>
+      <h2 className="mt-3 text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">Chat that sinks without a trace.</h2>
+    </div>
+    <p className="landing-fade-in mt-5 max-w-xl text-lg text-slate-300" style={{ animationDelay: '1050ms' }}>
+      ChatterRoom is an end-to-end encrypted, zero-storage chat. Open a room, share the link, talk. Messages are
+      encrypted in your browser, and the room is gone once everyone leaves.
+    </p>
+
+    {/* How it works */}
+    <ol className="landing-fade-in mt-7 max-w-xl space-y-4" style={{ animationDelay: '1200ms' }}>
+      {STEPS.map((step, i) => (
+        <li key={step.title} className="flex gap-4">
+          <span className="font-mono text-sm font-bold text-amber-400">0{i + 1}</span>
+          <div>
+            <p className="font-semibold text-slate-100">{step.title}</p>
+            <p className="text-sm text-slate-400">{step.text}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <div className="landing-fade-in mt-8" style={{ animationDelay: '1350ms' }}>
+      <WoodenButton variant="signboard" onClick={onTryIt}>
         Try it now
-      </button>
-    </section>
-  </>
+      </WoodenButton>
+    </div>
+  </section>
 );
