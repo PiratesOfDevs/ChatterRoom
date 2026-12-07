@@ -16,13 +16,10 @@ export const STOPS: SceneStop[] = [
   { horizon: 0.6, spread: 1.05, amp: 1.25, ship: { x: 0.73, size: 0.66, layer: 2 }, shipMobile: { x: 0.5, size: 0.36, layer: 0 } },
   //About
   { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0, bottle: { x: 0.27, size: 0.3, layer: 3 } },
-  //Features
-  { horizon: 0.32, spread: 0.8, amp: 0.6, ship: { x: 0.14, size: 0.11, layer: 0 }, shipMobile: { x: 0.25, size: 0.16, layer: 0 }, shipOpacity: 0 },
-  //Tech stack
-  { horizon: 0.62, spread: 1, amp: 1, ship: { x: 0.74, size: 0.7, layer: 2 }, shipMobile: { x: 0.5, size: 0.3, layer: 0 }, shipOpacity: 0 },
-  //Crew
-  { horizon: 0.86, spread: 0.4, amp: 0.45, ship: { x: 0.3, size: 0.08, layer: 0 }, shipMobile: { x: 0.5, size: 0.12, layer: 0 } },
-
+  //Features, Tech stack and Crew cover the sea with their own backgrounds; it rests as on About, with the ship gone and no bottle
+  { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0 },
+  { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0 },
+  { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0 },
 ];
  
 const LAYERS = [
@@ -33,10 +30,31 @@ const LAYERS = [
   { o: 0.33, a: 11, len: 200, s: 1.15, ph: 0.7, front: true, fill: ['#0e1622', '#0B111A'] },
 ];
 type Layer = (typeof LAYERS)[number];
+
+// The message bottle's size and wave, taken from the About stop
+const BOTTLE = STOPS[1].bottle!;
  
 const TRANSITION_MS = 1300;
+const BOTTLE_IN_DELAY = 250; // the bottle follows the sea in a moment later
+const BOTTLE_OUT_MS = 650; // the bottle drifts back out quicker, so it has cleared before the next scene
+const BOTTLE_GONE_X = -0.35; // centre x (share of width) where the bottle is fully off screen
 const ease = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
 const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/**
+ * A move between stops. `from` is either a stop or the move that was still under way when this one began,
+ * so a new section can start mid-glide without the sea, ship or bottle jumping.
+ */
+interface Move {
+  from: Move | number;
+  to: number;
+  start: number;
+}
+const progressOf = (m: Move, now: number) => ease(clamp01((now - m.start) / TRANSITION_MS));
+/** Drops moves that have finished (including the bottle's late start), keeping the chain short. */
+const settle = (m: Move | number, now: number): Move | number =>
+  typeof m === 'number' ? m : now - m.start >= TRANSITION_MS + BOTTLE_IN_DELAY ? m.to : { ...m, from: settle(m.from, now) };
  
 interface AnimatedOceanBackgroundProps {
   section: number;
@@ -53,14 +71,13 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
   const shipRef = useRef<HTMLImageElement>(null);
   const moonRef = useRef<HTMLDivElement>(null);
   const bottleRef = useRef<HTMLImageElement>(null);
-  const move = useRef({ from: 0, to: 0, start: -Infinity });
+  const move = useRef<Move | number>(section);
  
   useEffect(() => {
-    const m = move.current;
-    if (section === m.to) return;
-    m.from = m.to;
-    m.to = section;
-    m.start = performance.now();
+    const now = performance.now();
+    const m = settle(move.current, now);
+    if ((typeof m === 'number' ? m : m.to) === section) return;
+    move.current = { from: m, to: section, start: now };
   }, [section]);
  
   useEffect(() => {
@@ -99,13 +116,13 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
     const frame = (now: number) => {
       resize();
       const t = reduce ? 0 : now / 1000;
-      const m = move.current;
-      const p = reduce ? 1 : ease(Math.min(1, (now - m.start) / TRANSITION_MS));
-      const A = stopAt(m.from);
-      const B = stopAt(m.to);
-      const horizon = lerp(A.horizon, B.horizon, p);
-      const spread = lerp(A.spread, B.spread, p);
-      const amp = lerp(A.amp, B.amp, p);
+      const m = (move.current = reduce ? (typeof move.current === 'number' ? move.current : move.current.to) : settle(move.current, now));
+      // Blend any per-stop value along the chain of moves
+      const mix = (c: Move | number, f: (stop: SceneStop) => number): number =>
+        typeof c === 'number' ? f(stopAt(c)) : lerp(mix(c.from, f), f(stopAt(c.to)), progressOf(c, now));
+      const horizon = mix(m, (st) => st.horizon);
+      const spread = mix(m, (st) => st.spread);
+      const amp = mix(m, (st) => st.amp);
  
       const waveY = (L: Layer, x: number) =>
         H * (horizon + L.o * spread) +
@@ -122,28 +139,40 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
         const y2 = waveY(L, x + size * 0.3);
         return { x, size, y: (y1 + y2) / 2, ang: (Math.atan2(y2 - y1, size * 0.6) * 180) / Math.PI };
       };
-      const a = place(A);
-      const b = place(B);
-      const size = lerp(a.size, b.size, p);
-      const x = lerp(a.x, b.x, p);
-      const y = lerp(a.y, b.y, p);
+      const size = mix(m, (st) => place(st).size);
+      const x = mix(m, (st) => place(st).x);
+      const y = mix(m, (st) => place(st).y);
+      const ang = mix(m, (st) => place(st).ang);
+      // Ship fades out late while sailing away, and in early while sailing back
+      const shipOpacity = (c: Move | number): number => {
+        if (typeof c === 'number') return stopAt(c).shipOpacity ?? 1;
+        const from = shipOpacity(c.from);
+        const to = stopAt(c.to).shipOpacity ?? 1;
+        const p = progressOf(c, now);
+        return lerp(from, to, to < from ? Math.max(0, (p - 0.45) / 0.55) : Math.min(1, p / 0.55));
+      };
       const horizonY = H * horizon;
       // Moon sits a fixed share of the way down to the horizon, so it and its reflection move together
       const moonR = moon.offsetWidth / 2;
       const moonX = moon.offsetLeft + moonR;
       moon.style.top = `${horizonY * 0.36 - moonR}px`;
 
-      // Message bottle: sweeps in from the left when its section opens, fades when it closes, and floats half-sunk in its wave
-      const bottleA = mobile ? undefined : A.bottle;
-      const bottleB = mobile ? undefined : B.bottle;
+      // Message bottle: sweeps in from the left when About opens, drifts back out to the left when it closes, and floats half-sunk in its wave
+      const bottleX = (c: Move | number): number => {
+        if (typeof c === 'number') return stopAt(c).bottle?.x ?? BOTTLE_GONE_X;
+        const arriving = !!stopAt(c.to).bottle;
+        const p = arriving
+          ? ease(clamp01((now - c.start - BOTTLE_IN_DELAY) / TRANSITION_MS))
+          : ease(clamp01((now - c.start) / BOTTLE_OUT_MS));
+        return lerp(bottleX(c.from), stopAt(c.to).bottle?.x ?? BOTTLE_GONE_X, p);
+      };
       let bottleAt: { x: number; y: number; w: number } | null = null;
-      if (bottleA || bottleB) {
-        const target = (bottleB ?? bottleA)!;
-        const sweep = bottleA ? p : ease(Math.min(1, Math.max(0, (now - m.start - 250) / TRANSITION_MS)));
-        const bx = bottleB ? W * lerp(bottleA ? bottleA.x : -0.3, bottleB.x, reduce ? 1 : sweep) : W * target.x;
-        const bw = Math.min(W * target.size, H * 0.75);
+      const bxShare = mobile ? BOTTLE_GONE_X : bottleX(m);
+      if (bxShare > BOTTLE_GONE_X + 0.001) {
+        const bx = W * bxShare;
+        const bw = Math.min(W * BOTTLE.size, H * 0.75);
         const bh = bw * (278 / 600);
-        const L = LAYERS[target.layer];
+        const L = LAYERS[BOTTLE.layer];
         const y1 = waveY(L, bx - bw * 0.3);
         const y2 = waveY(L, bx + bw * 0.3);
         const by = (y1 + y2) / 2;
@@ -151,7 +180,7 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
         const bob = reduce ? 0 : Math.sin(t * 1.4) * 4;
         const roll = reduce ? 0 : Math.sin(t * 1.1 + 0.6) * 3;
         bottle.style.width = `${bw}px`;
-        bottle.style.opacity = String(bottleB ? 1 : 1 - Math.min(1, p / 0.4));
+        bottle.style.opacity = '1';
         bottle.style.transform = `translate(${bx - bw / 2}px, ${by - bh * 0.68 + bob}px) rotate(${tilt * 0.7 + roll - 4}deg)`;
         bottleAt = { x: bx, y: by, w: bw };
       } else {
@@ -256,7 +285,7 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
         if (i === LAYERS.length - 1) drawMoonPath(fctx, H * (horizon + LAYERS[3].o * spread), (ry, rx, w) => ry < hullBottom && rx + w > x - size * 0.45 && rx < x + size * 0.45);
 
         // Ripples spreading from the bottle on its wave (front half only, so they pass in front of it)
-        if (bottleAt && i === (B.bottle ?? A.bottle)?.layer) {
+        if (bottleAt && i === BOTTLE.layer) {
           for (let r = 0; r < 3; r++) {
             const phase = reduce ? r / 3 : (t * 0.35 + r / 3) % 1;
             const rw = bottleAt.w * (0.45 + phase * 0.5);
@@ -281,12 +310,8 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
       // Ship: gentle bob and roll
       const rock = reduce ? 0 : Math.sin(t * 0.9) * 1.4;
       ship.style.width = `${size}px`;
-      // Fade out late while sailing away, fade in early while sailing back
-      const fromOpacity = A.shipOpacity ?? 1;
-      const toOpacity = B.shipOpacity ?? 1;
-      const fadeP = toOpacity < fromOpacity ? Math.max(0, (p - 0.45) / 0.55) : Math.min(1, p / 0.55);
-      ship.style.opacity = String(lerp(fromOpacity, toOpacity, fadeP));
-      ship.style.transform = `translate(${x - size / 2}px, ${y - size * 0.86}px) rotate(${lerp(a.ang, b.ang, p) + rock}deg)`;
+      ship.style.opacity = String(shipOpacity(m));
+      ship.style.transform = `translate(${x - size / 2}px, ${y - size * 0.86}px) rotate(${ang + rock}deg)`;
 
       if (!reduce) raf = requestAnimationFrame(frame);
     };

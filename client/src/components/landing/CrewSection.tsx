@@ -1,8 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrassControlButton } from './BrassControlButton';
-import { NoticeBoardWall } from './NoticeBoardWall';
 import { WantedPoster } from './WantedPoster';
-import { useSectionHandover } from './useSectionHandover';
 
 interface CrewMember {
   login?: string; // GitHub username, when the commits are linked to an account
@@ -75,8 +73,6 @@ export const CrewSection: React.FC = () => {
   const pages = Math.ceil(POSTERS.length / perPage);
   const [page, setPage] = useState(0);
   const [turned, setTurned] = useState(false);
-  const sectionRef = useRef<HTMLElement>(null);
-  useSectionHandover(sectionRef);
   const current = Math.min(page, pages - 1);
   const shown = POSTERS.slice(current * perPage, current * perPage + perPage);
 
@@ -86,12 +82,10 @@ export const CrewSection: React.FC = () => {
   };
 
   return (
-    <section ref={sectionRef} className="absolute inset-0 z-10 overflow-hidden">
-      {/* Notice board wall, uncovered over the previous section's background */}
-      <NoticeBoardWall />
+    <section className="absolute inset-0 z-10 overflow-hidden">
 
       <div className="relative flex h-full flex-col justify-center gap-6 px-6 py-8 sm:px-10 md:gap-8 lg:px-14">
-        <div className="landing-fade-in flex flex-wrap items-end justify-between gap-4" style={{ animationDelay: '750ms' }}>
+        <div className="landing-fade-in flex flex-wrap items-end justify-between gap-4" style={{ animationDelay: '0ms' }}>
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-amber-400">Crew</p>
             <h2 className="mt-3 text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">The crew who built it.</h2>
@@ -112,7 +106,7 @@ export const CrewSection: React.FC = () => {
             <li
               key={poster.key}
               className={turned ? 'landing-fade-in' : 'crew-poster-settle'}
-              style={{ flex: `0 0 calc((100% - ${(perPage - 1) * 2}rem) / ${perPage})`, animationDelay: `${turned ? i * 80 : 900 + i * 130}ms` }}
+              style={{ flex: `0 0 calc((100% - ${(perPage - 1) * 2}rem) / ${perPage})`, animationDelay: `${turned ? i * 80 : 150 + i * 120}ms` }}
             >
               {/* Poster width is capped by the screen height so the whole poster stays in view */}
               <div className="mx-auto w-full max-w-[calc((100dvh-15rem)*0.7037)] pt-2">

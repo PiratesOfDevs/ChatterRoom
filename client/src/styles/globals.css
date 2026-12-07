@@ -94,25 +94,20 @@
 .blueprint-uncover {
   transform-box: fill-box;
   transform-origin: left;
-  animation: blueprint-uncover 1.6s cubic-bezier(0.45, 0, 0.25, 1) 500ms both;
+  animation: blueprint-uncover 1.2s cubic-bezier(0.65, 0, 0.35, 1) 100ms both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .blueprint-uncover { animation: none; }
 }
 
-/* Landing page: the Crew wall's finished timber is uncovered left to right */
-@keyframes crew-timber-reveal {
-  from { transform: translateX(-1860px); }
-  to { transform: translateX(0); }
+/* Landing page: a feature plaque is set down on the chart, settling into place */
+@keyframes landing-plaque-in {
+  from { opacity: 0; transform: translateY(-14px) scale(1.04); }
+  to { opacity: 1; transform: none; }
 }
-.crew-timber-reveal {
-  animation: crew-timber-reveal 0.9s cubic-bezier(0.45, 0, 0.25, 1) both;
-}
-
-/* Landing page: an incoming section waits here while the outgoing section's content clears */
-.landing-hold, .landing-hold * {
-  animation-play-state: paused !important;
+.landing-plaque-in {
+  animation: landing-plaque-in 0.55s cubic-bezier(0.65, 0, 0.35, 1) both;
 }
 
 /* Landing page: a wanted poster is pinned and swings to rest on its tack */
@@ -129,5 +124,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .crew-timber-reveal, .crew-poster-settle { animation: none; }
+  .landing-plaque-in, .crew-poster-settle { animation: none; }
 }

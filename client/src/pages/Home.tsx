@@ -1,13 +1,6 @@
 import React, {useState} from 'react';
 import { useNavigate} from 'react-router-dom';
-import { AnimatedOceanBackground } from '../components/landing/AnimatedOceanBackground';
-import { HeroSection } from '../components/landing/HeroSection';
-import { AboutSection } from '../components/landing/AboutSection';
-import { FeaturesSection } from '../components/landing/FeaturesSection';
-import { TechStackSection } from '../components/landing/TechStackSection';
-import { CrewSection } from '../components/landing/CrewSection';
-import { SideRailNav } from '../components/landing/SideRailNav';
-import { WoodenButton } from '../components/landing/WoodenButton';
+import { LandingStage } from '../components/landing/LandingStage';
 
 
 
@@ -55,29 +48,7 @@ export const Home: React.FC = () => {
   };
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-[#0B111A] text-slate-100 supports-[height:100dvh]:h-[100dvh]">
-      <AnimatedOceanBackground section={section} />
-      {section === 0 && (
-        <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-5 sm:px-12">
-          <span className="text-2xl font-extrabold tracking-tight text-slate-50 sm:text-3xl">
-            🏴‍☠️ Chatter<span className="text-amber-400">Room</span>
-          </span>
-          <WoodenButton variant="plaque" onClick={handleCreateRoom}>
-            Try it
-          </WoodenButton>
-        </header>
-      )}
-    {/* Hero  */}
-    {section === 0 && <HeroSection onSetSail={handleCreateRoom} onExplore={() => setSection(1)} />}
-    {/* Side rails and the sections after the hero, placed between the rails */}
-    {section > 0 && <SideRailNav section={section} onNavigate={setSection} onTryIt={handleCreateRoom} />}
-    <div className="absolute inset-y-0 left-12 right-12 md:left-20 md:right-20">
-      {/* About: what ChatterRoom is */}
-      {section === 1 && <AboutSection onTryIt={handleCreateRoom} />}
-      {section === 2 && <FeaturesSection />}
-      {section === 3 && <TechStackSection />}
-      {section === 4 && <CrewSection />}
-    </div>
-    </div>
+    // Sea, hero, side rails and sections, with every transition between them coordinated by the stage
+    <LandingStage section={section} onNavigate={setSection} onCreateRoom={handleCreateRoom} />
   );
 };

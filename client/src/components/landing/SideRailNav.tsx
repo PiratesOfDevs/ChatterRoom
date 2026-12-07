@@ -70,14 +70,23 @@ const NavPlankBacking: React.FC = () => (
 );
 
 interface SideRailNavProps {
+  shown: boolean; // rails slide in from their edges when false turns true, and back out when it turns false
   section: number;
   onNavigate: (section: number) => void;
   onTryIt: () => void;
 }
 
 /** Side rails shown after the hero: section links on the left; Try it, previous/next and GitHub on the right. */
-export const SideRailNav: React.FC<SideRailNavProps> = ({ section, onNavigate, onTryIt }) => {
+export const SideRailNav: React.FC<SideRailNavProps> = ({ shown, section, onNavigate, onTryIt }) => {
   const navRef = useRef<HTMLElement>(null);
+  const leftRef = useRef<HTMLElement>(null);
+  const rightRef = useRef<HTMLElement>(null);
+
+  // Rails that have slid away can't be tabbed to or clicked
+  useLayoutEffect(() => {
+    leftRef.current?.toggleAttribute('inert', !shown);
+    rightRef.current?.toggleAttribute('inert', !shown);
+  }, [shown]);
   const markerRefs = useRef<(SVGSVGElement | null)[]>([]);
   const [route, setRoute] = useState<RouteLeg[]>([]);
 
@@ -111,7 +120,10 @@ export const SideRailNav: React.FC<SideRailNavProps> = ({ section, onNavigate, o
 
   return (
     <>
-      <aside className="landing-fade-in absolute inset-y-0 left-0 z-20 flex w-12 flex-col items-center justify-between bg-[#0f1724] py-6 md:w-20 md:py-8">
+      <aside
+        ref={leftRef}
+        className={`absolute inset-y-0 left-0 z-20 flex w-12 flex-col items-center justify-between bg-[#0f1724] py-6 transition-transform duration-700 ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none md:w-20 md:py-8 ${shown ? '' : '-translate-x-full'}`}
+      >
         {/* Brand: the homepage's flag mark upright, with the wordmark running up the rail (wordmark hidden on short screens so the nav fits) */}
         <button
           type="button"
@@ -171,7 +183,10 @@ export const SideRailNav: React.FC<SideRailNavProps> = ({ section, onNavigate, o
         </nav>
       </aside>
 
-      <aside className="landing-fade-in absolute inset-y-0 right-0 z-20 flex w-12 flex-col items-center justify-between bg-[#0f1724] py-6 md:w-20 md:py-8">
+      <aside
+        ref={rightRef}
+        className={`absolute inset-y-0 right-0 z-20 flex w-12 flex-col items-center justify-between bg-[#0f1724] py-6 transition-transform duration-700 ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none md:w-20 md:py-8 ${shown ? '' : 'translate-x-full'}`}
+      >
         {/* Try it plaque, turned to run up the rail */}
         <div className="relative h-24 w-9">
           <WoodenButton variant="plaque" onClick={onTryIt} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90 whitespace-nowrap">
