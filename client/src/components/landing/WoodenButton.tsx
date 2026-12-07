@@ -20,7 +20,7 @@ interface BoardArt {
   padding: string;
 }
 
-// Illustrated board shapes per variant. Every variant has the same detail set (carved border, grain, scratches, worn top edge, nails, knot) so they read as one family.
+// Board shapes per variant, all with the same carved border, grain, scratches, worn edge, nails and knot
 const VARIANTS: Record<WoodenButtonVariant, BoardArt> = {
   // Hero primary CTA: a two-plank signboard
   signboard: {
@@ -64,6 +64,7 @@ const VARIANTS: Record<WoodenButtonVariant, BoardArt> = {
 /**
  * A button drawn as a weathered walnut board (signboard, plank or plaque).
  * Hover lifts the board and turns the lettering, carved border and nails gold; pressing pushes it into its shadow.
+ * On touch screens there is no hover: pressing pushes the board in and turns it gold instead.
  */
 export const WoodenButton: React.FC<WoodenButtonProps> = ({ variant = 'plank', className = '', children, href, ...rest }) => {
   const v = VARIANTS[variant];
@@ -77,7 +78,7 @@ export const WoodenButton: React.FC<WoodenButtonProps> = ({ variant = 'plank', c
       </svg>
 
       {/* The board and its label lift together on hover and press down when clicked */}
-      <span className="relative block transition-transform duration-150 group-hover:-translate-y-0.5 group-active:translate-y-[3px]">
+      <span className="relative block transition-transform duration-150 [@media(hover:hover)]:group-hover:-translate-y-0.5 group-active:translate-y-[3px]">
         <svg viewBox={v.viewBox} preserveAspectRatio="none" className="absolute inset-0 h-full w-full" aria-hidden="true">
           <path d={v.board} fill="#3a2431" stroke="#1a0f14" strokeWidth="2" vectorEffect="non-scaling-stroke" />
           {v.seam && <path d={v.seam} {...line} stroke="#1a0f14" strokeWidth="2" />}
@@ -89,15 +90,15 @@ export const WoodenButton: React.FC<WoodenButtonProps> = ({ variant = 'plank', c
             <path key={d} d={d} {...line} stroke="#1a0f14" strokeWidth="1" />
           ))}
           <path d={v.highlight} {...line} stroke="#5a3a48" strokeWidth="1.5" />
-          <path d={v.carving} {...line} strokeWidth="1.5" className="stroke-[#1e1218] transition-colors group-hover:stroke-amber-500" />
+          <path d={v.carving} {...line} strokeWidth="1.5" className="stroke-[#1e1218] transition-colors [@media(hover:hover)]:group-hover:stroke-amber-500 [@media(hover:none)]:group-active:stroke-amber-500" />
           {v.nails.map(([cx, cy]) => (
             <g key={`${cx}-${cy}`}>
-              <circle cx={cx} cy={cy} r="2.6" className="fill-[#1b1116] transition-colors group-hover:fill-amber-400" />
+              <circle cx={cx} cy={cy} r="2.6" className="fill-[#1b1116] transition-colors [@media(hover:hover)]:group-hover:fill-amber-400 [@media(hover:none)]:group-active:fill-amber-400" />
               <circle cx={cx - 0.8} cy={cy - 0.8} r="0.8" fill="#4a3340" />
             </g>
           ))}
         </svg>
-        <span className={`relative flex items-center gap-2 transition-colors [text-shadow:0_1px_0_#1a0f14] group-hover:text-amber-400 ${v.padding}`}>
+        <span className={`relative flex items-center gap-2 transition-colors [text-shadow:0_1px_0_#1a0f14] [@media(hover:hover)]:group-hover:text-amber-400 [@media(hover:none)]:group-active:text-amber-400 ${v.padding}`}>
           {children}
         </span>
       </span>

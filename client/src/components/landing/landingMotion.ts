@@ -1,10 +1,10 @@
-// Shared timing for every landing page transition, so all chapters move with the same rhythm
+// Shared timing for every landing page transition
 export const EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
 export const CONTENT_EXIT_MS = 420; // outgoing heading, text and props leave
 export const BACKDROP_MS = 760; // one background turns into the next
 export const RAIL_SLIDE_MS = 700; // side rails slide in or out (kept in step with the CSS in SideRailNav)
 
-/** Controls for a section background that covers the sea: its signature reveal, the same motion reversed, and an instant switch. */
+/** Controls for a section background that covers the sea: its reveal, the same motion reversed, and an instant switch. */
 export interface BackdropHandle {
   reveal: () => Promise<void>;
   conceal: () => Promise<void>;

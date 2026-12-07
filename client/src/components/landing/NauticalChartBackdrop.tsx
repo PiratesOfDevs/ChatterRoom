@@ -40,7 +40,7 @@ export const NauticalChartBackdrop = forwardRef<BackdropHandle>((_, ref) => {
         if (id !== latest.current) return;
         chart.style.clipPath = opening ? OPEN : ROLLED;
         if (!opening) chart.style.visibility = 'hidden';
-        // Drop the finished animations so their held end frames (the roll on the left edge after rolling up) don't linger
+        // Drop the finished animations so their held end frames don't linger
         animations.forEach((a) => a.cancel());
       });
     };
@@ -70,7 +70,7 @@ export const NauticalChartBackdrop = forwardRef<BackdropHandle>((_, ref) => {
         </svg>
       </div>
 
-      {/* Rolled-up part of the chart riding its opening edge: a paper cylinder in the chart's own colours, casting a flat shadow on the opened map */}
+      {/* Rolled-up part of the chart, riding its opening edge and casting a shadow on the opened map */}
       <div ref={rollRef} className="absolute inset-y-0 w-7 opacity-0" style={{ left: '0%' }}>
         <div className="absolute inset-y-0 -left-2 w-2 bg-black/35" />
         <svg viewBox="0 0 28 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">

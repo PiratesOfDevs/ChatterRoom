@@ -1,6 +1,8 @@
 import React, {useState} from 'react';
 import { useNavigate} from 'react-router-dom';
 import { LandingStage } from '../components/landing/LandingStage';
+import { MobileLanding } from '../components/landing/mobile/MobileLanding';
+import { DESKTOP_LANDING, useMediaQuery } from '../components/landing/useMediaQuery';
 
 
 
@@ -40,6 +42,9 @@ export const Home: React.FC = () => {
   // Current landing page section (0 = hero, 1 = About, 2 = Features, 3 = Tech stack, 4 = Crew)
   const [section, setSection] = useState(0);
 
+  // Wide screens get the full-screen sections with cinematic transitions; phones get one naturally scrolling page
+  const desktop = useMediaQuery(DESKTOP_LANDING);
+
 
   const handleCreateRoom = () => {
     const roomId = generateRoomId();
@@ -47,8 +52,10 @@ export const Home: React.FC = () => {
     navigate(`/room/${roomId}#${key}`);
   };
 
-  return (
+  return desktop ? (
     // Sea, hero, side rails and sections, with every transition between them coordinated by the stage
     <LandingStage section={section} onNavigate={setSection} onCreateRoom={handleCreateRoom} />
+  ) : (
+    <MobileLanding onCreateRoom={handleCreateRoom} />
   );
 };

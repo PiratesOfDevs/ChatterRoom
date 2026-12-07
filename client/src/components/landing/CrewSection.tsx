@@ -32,7 +32,7 @@ const hash = (text: string) => {
 };
 
 // Each contributor's poster: portrait picked by hash, skipping portraits already taken until all are used
-const POSTERS = (() => {
+export const POSTERS = (() => {
   const taken = new Set<number>();
   return CREW.map((member) => {
     const key = (member.login ?? member.name ?? '').toLowerCase();
@@ -53,7 +53,7 @@ const POSTERS = (() => {
 })();
 
 /** Posters shown per page: 4 on desktop, 3 on laptops, 2 on tablets, 1 on phones. */
-const usePostersPerPage = () => {
+export const usePostersPerPage = () => {
   const read = () => {
     const w = window.innerWidth;
     return w >= 1280 ? 4 : w >= 1024 ? 3 : w >= 640 ? 2 : 1;

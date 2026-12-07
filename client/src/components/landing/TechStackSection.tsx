@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-type ShipPart = 0 | 1 | 2 | 3;
+export type ShipPart = 0 | 1 | 2 | 3;
 
 interface StackNote {
   part: ShipPart;
@@ -15,11 +15,11 @@ interface StackNote {
 }
 
 // Artwork size in pixels; everything below is placed in these units
-const ART_W = 1793;
-const ART_H = 1401;
+export const ART_W = 1793;
+export const ART_H = 1401;
 
 // The four parts of the repo, each pinned to the part of the ship it stands for
-const STACK: StackNote[] = [
+export const STACK: StackNote[] = [
   {
     part: 0,
     folder: 'client/',
@@ -78,7 +78,7 @@ const REGIONS: Record<ShipPart, string> = {
   3: 'M140 1170 L700 1205 L1300 1195 L1445 1150 L1420 1260 L1330 1360 L1250 1395 L140 1401 Z',
 };
 
-const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+export const MONO = 'ui-monospace, SFMono-Regular, Menlo, monospace';
 const ART = '/landing/ship-blueprint.webp';
 
 interface ShipArtProps {
@@ -88,7 +88,7 @@ interface ShipArtProps {
 }
 
 /** The blueprint artwork, uncovered left to right by a mask, with the hovered part re-inked in amber. */
-const ShipArt: React.FC<ShipArtProps> = ({ active, onHover, id }) => (
+export const ShipArt: React.FC<ShipArtProps> = ({ active, onHover, id }) => (
   <g>
     <defs>
       <mask id={`${id}-uncover`} maskUnits="userSpaceOnUse" x="0" y="0" width={ART_W} height={ART_H}>

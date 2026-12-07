@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatedOceanBackground } from './AnimatedOceanBackground';
 import { HeroSection } from './HeroSection';
 import { AboutSection } from './AboutSection';
@@ -10,6 +10,7 @@ import { WoodenButton } from './WoodenButton';
 import { NauticalChartBackdrop } from './NauticalChartBackdrop';
 import { BlueprintBackdrop } from './BlueprintBackdrop';
 import { NoticeBoardWall } from './NoticeBoardWall';
+import { BrandFlag, BrandWordmark } from './BrandMark';
 import { BackdropHandle, CONTENT_EXIT_MS, prefersReducedMotion, reverseEntrance, wait } from './landingMotion';
 
 // Which background each section stands on: 0 = the open sea (Home and About), then the chart, the blueprint and the timber wall.
@@ -30,7 +31,7 @@ interface LandingStageProps {
 /**
  * Plays every landing page transition on one timeline:
  * 1. the outgoing section's content leaves (its own entrance played backwards) while its background stays;
- * 2. the background turns into the destination's (each chapter's signature reveal, or the same motion reversed);
+ * 2. the background turns into the destination's (its own reveal, or the same motion reversed);
  * 3. the destination's content arrives.
  * The sea, moon and waves keep running underneath; the side rails slide only when Home is involved.
  * Navigating again mid-transition heads straight for the newest section once the current step is done.
@@ -49,6 +50,11 @@ export const LandingStage: React.FC<LandingStageProps> = ({ section, onNavigate,
   target.current = section;
 
   const backdrop = (level: number) => (level === 2 ? chart.current : level === 3 ? blueprint.current : level === 4 ? timber.current : null);
+
+  // Opening on a section after Home (e.g. after widening from the phone layout) shows its background at once
+  useLayoutEffect(() => {
+    backdrop(BACKDROP_LEVEL[settledAt.current])?.set(true);
+  }, []);
 
   const run = useCallback(async () => {
     if (running.current) return;
@@ -112,7 +118,7 @@ export const LandingStage: React.FC<LandingStageProps> = ({ section, onNavigate,
         <div ref={contentRef} key="home" className="absolute inset-0 z-10">
           <header className="landing-fade-in absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-5 sm:px-12" style={{ animationDelay: '0ms' }}>
             <span className="text-2xl font-extrabold tracking-tight text-slate-50 sm:text-3xl">
-              🏴‍☠️ Chatter<span className="text-amber-400">Room</span>
+              <BrandFlag /> <BrandWordmark />
             </span>
             <WoodenButton variant="plaque" onClick={onCreateRoom}>
               Try it

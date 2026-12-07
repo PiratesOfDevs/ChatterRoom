@@ -126,3 +126,8 @@
 @media (prefers-reduced-motion: reduce) {
   .landing-plaque-in, .crew-poster-settle { animation: none; }
 }
+
+/* Landing page (phone layout): a section's entrances wait, paused on their first frame, until the section scrolls into view */
+[data-reveal='waiting'] :is(.landing-fade-in, .landing-plaque-in, .crew-poster-settle, .blueprint-uncover) {
+  animation-play-state: paused;
+}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArtifactPlaque } from './ArtifactPlaque';
 
-const FEATURES = [
+export const FEATURES = [
   { artifact: '/landing/artifacts/strongbox.svg', title: 'End-to-end encrypted', text: 'Messages are sealed with AES-256-GCM in your browser.' },
   { artifact: '/landing/artifacts/key.svg', title: 'Key stays in the link', text: 'The room key lives after the #, so it never reaches the server.' },
   { artifact: '/landing/artifacts/logbook.svg', title: 'Zero storage', text: 'No database, no logs. The server only relays scrambled bytes.' },
@@ -11,7 +11,7 @@ const FEATURES = [
 ];
 
 // Slight hanging angle per plaque so the display doesn't read as a rigid grid
-const TILTS = [-0.8, 0.5, -0.4, 0.6, -0.6, 0.4];
+export const TILTS = [-0.8, 0.5, -0.4, 0.6, -0.6, 0.4];
 
 /** Features section: the six main features as mounted artifacts on plaques, laid over the captain's sea chart (drawn by NauticalChartBackdrop). */
 export const FeaturesSection: React.FC = () => (

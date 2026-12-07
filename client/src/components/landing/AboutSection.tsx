@@ -5,7 +5,7 @@ interface AboutSectionProps {
   onTryIt: () => void;
 }
 
-const STEPS = [
+export const STEPS = [
   { title: 'Create a room', text: 'Your browser makes a fresh secret key. The server never sees it.' },
   { title: 'Share the link', text: 'The key rides after the # in the link, a part browsers never send to the server.' },
   { title: 'Talk, then leave', text: 'Messages are encrypted before they leave your browser. When the crew leaves, the room is gone.' },

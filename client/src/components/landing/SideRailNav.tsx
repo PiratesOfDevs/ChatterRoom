@@ -1,11 +1,12 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { WoodenButton } from './WoodenButton';
 import { BrassControlButton } from './BrassControlButton';
+import { BrandFlag, BrandWordmark } from './BrandMark';
 
-const NAV_ITEMS = ['Home', 'About', 'Features', 'Tech stack', 'Crew'];
+export const NAV_ITEMS = ['Home', 'About', 'Features', 'Tech stack', 'Crew'];
 
 /** Map marker on the voyage route: a diamond that turns amber and twists on hover, or a compass rose for the active section. */
-const VoyageMarker = React.forwardRef<SVGSVGElement, { active: boolean }>(({ active }, ref) => (
+export const VoyageMarker = React.forwardRef<SVGSVGElement, { active: boolean }>(({ active }, ref) => (
   <svg ref={ref} viewBox="0 0 18 18" className="relative h-[18px] w-[18px] shrink-0" aria-hidden="true">
     {active ? (
       <>
@@ -25,10 +26,10 @@ VoyageMarker.displayName = 'VoyageMarker';
 
 // Sideways sway of each leg of the route between two markers (px), uneven so it reads like a hand-drawn map trail
 const ROUTE_SWAY = [9, -7, 11, -8, 6];
-const DASH = 6;
-const GAP = 5;
+export const DASH = 6;
+export const GAP = 5;
 
-interface RouteLeg {
+export interface RouteLeg {
   d: string;
   periods: number; // whole dash-and-gap repeats along the leg, so each leg starts and ends on a whole dash
 }
@@ -37,7 +38,7 @@ interface RouteLeg {
  * Builds the route as one leg per pair of neighbouring marker centres. Each leg leaves and enters its markers
  * travelling straight up the rail (so it meets the diamond tips), and sways sideways through its midpoint.
  */
-const routeLegs = (points: [number, number][]): RouteLeg[] =>
+export const routeLegs = (points: [number, number][]): RouteLeg[] =>
   points.slice(1).map(([x, y], i) => {
     const [px, py] = points[i];
     const k = (y - py) / 4;
@@ -50,7 +51,7 @@ const routeLegs = (points: [number, number][]): RouteLeg[] =>
   });
 
 /** GitHub mark (Octicons) */
-const GitHubMark: React.FC<{ className?: string }> = ({ className }) => (
+export const GitHubMark: React.FC<{ className?: string }> = ({ className }) => (
   <svg viewBox="0 0 16 16" className={className} fill="currentColor" aria-hidden="true">
     <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
   </svg>
@@ -90,7 +91,7 @@ export const SideRailNav: React.FC<SideRailNavProps> = ({ shown, section, onNavi
   const markerRefs = useRef<(SVGSVGElement | null)[]>([]);
   const [route, setRoute] = useState<RouteLeg[]>([]);
 
-  // Measure the marker centres and re-measure whenever the nav, a marker or a label changes size (or fonts load), so the route always runs through them
+  // Measure the marker centres, and re-measure when the nav, a marker or a label resizes, so the route runs through them
   useLayoutEffect(() => {
     const nav = navRef.current;
     if (!nav) return;
@@ -124,18 +125,16 @@ export const SideRailNav: React.FC<SideRailNavProps> = ({ shown, section, onNavi
         ref={leftRef}
         className={`absolute inset-y-0 left-0 z-20 flex w-12 flex-col items-center justify-between bg-[#0f1724] py-6 transition-transform duration-700 ease-[cubic-bezier(0.65,0,0.35,1)] motion-reduce:transition-none md:w-20 md:py-8 ${shown ? '' : '-translate-x-full'}`}
       >
-        {/* Brand: the homepage's flag mark upright, with the wordmark running up the rail (wordmark hidden on short screens so the nav fits) */}
+        {/* Brand: flag mark with the wordmark running up the rail (wordmark hidden on short screens) */}
         <button
           type="button"
           onClick={() => onNavigate(0)}
           aria-label="ChatterRoom, back to the start"
           className="flex flex-col items-center gap-2 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-400"
         >
-          <span className="text-2xl leading-none md:text-3xl" aria-hidden="true">
-            🏴‍☠️
-          </span>
+          <BrandFlag className="text-2xl leading-none md:text-3xl" />
           <span className="rotate-180 text-xl font-extrabold tracking-tight text-slate-50 [writing-mode:vertical-rl] md:text-2xl [@media(max-height:760px)]:hidden">
-            Chatter<span className="text-amber-400">Room</span>
+            <BrandWordmark />
           </span>
         </button>
         <nav ref={navRef} aria-label="Sections" className="relative flex flex-col-reverse gap-3 md:gap-4">

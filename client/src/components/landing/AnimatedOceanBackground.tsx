@@ -9,13 +9,14 @@ interface SceneStop {
   shipMobile: { x: number; size: number; layer: number };
   shipOpacity?: number; // 0 = the ship has sailed out of sight (default 1)
   bottle?: { x: number; size: number; layer: number }; // floating message bottle (desktop): x 0-1, width vs screen width, wave it floats in
+  bottleMobile?: { x: number; size: number; layer: number }; // the bottle in the phone layout's About picture
 }
  
-/** One stop per section. Only the hero for now; the other sections get added in the next step. */
+/** One stop per section, in page order. */
 export const STOPS: SceneStop[] = [
-  { horizon: 0.6, spread: 1.05, amp: 1.25, ship: { x: 0.73, size: 0.66, layer: 2 }, shipMobile: { x: 0.5, size: 0.36, layer: 0 } },
+  { horizon: 0.6, spread: 1.05, amp: 1.25, ship: { x: 0.73, size: 0.66, layer: 2 }, shipMobile: { x: 0.46, size: 0.68, layer: 1 } },
   //About
-  { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0, bottle: { x: 0.27, size: 0.3, layer: 3 } },
+  { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0, bottle: { x: 0.27, size: 0.3, layer: 3 }, bottleMobile: { x: 0.48, size: 0.62, layer: 3 } },
   //Features, Tech stack and Crew cover the sea with their own backgrounds; it rests as on About, with the ship gone and no bottle
   { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0 },
   { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0 },
@@ -33,6 +34,7 @@ type Layer = (typeof LAYERS)[number];
 
 // The message bottle's size and wave, taken from the About stop
 const BOTTLE = STOPS[1].bottle!;
+const BOTTLE_MOBILE = STOPS[1].bottleMobile!;
  
 const TRANSITION_MS = 1300;
 const BOTTLE_IN_DELAY = 250; // the bottle follows the sea in a moment later
@@ -58,13 +60,15 @@ const settle = (m: Move | number, now: number): Move | number =>
  
 interface AnimatedOceanBackgroundProps {
   section: number;
+  picture?: boolean; // drawn as a picture inside the phone layout, using the phone placements whatever its width
+  scrollProgress?: () => number; // phone pictures: scroll progress 0-1 (Home: the ship sails off; About: the bottle drifts in)
 }
  
 /**
  * The animated night sea behind the landing page: stars, line-art waves and a rocking ship.
  * When `section` changes, the sea and ship glide to that section's stop.
  */
-export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = ({ section }) => {
+export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = ({ section, picture = false, scrollProgress }) => {
   const boxRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLCanvasElement>(null);
   const frontRef = useRef<HTMLCanvasElement>(null);
@@ -72,6 +76,8 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
   const moonRef = useRef<HTMLDivElement>(null);
   const bottleRef = useRef<HTMLImageElement>(null);
   const move = useRef<Move | number>(section);
+  const scrolled = useRef(scrollProgress);
+  scrolled.current = scrollProgress;
  
   useEffect(() => {
     const now = performance.now();
@@ -116,7 +122,14 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
     const frame = (now: number) => {
       resize();
       const t = reduce ? 0 : now / 1000;
-      const m = (move.current = reduce ? (typeof move.current === 'number' ? move.current : move.current.to) : settle(move.current, now));
+      // Phone Home picture: scroll position, not time, moves the ship towards About's stop
+      const scroll = picture && !reduce && scrolled.current ? clamp01(scrolled.current()) : null;
+      const m =
+        scroll !== null && section === 0
+          ? scroll > 0
+            ? { from: 0, to: 1, start: now - scroll * TRANSITION_MS }
+            : 0
+          : (move.current = reduce ? (typeof move.current === 'number' ? move.current : move.current.to) : settle(move.current, now));
       // Blend any per-stop value along the chain of moves
       const mix = (c: Move | number, f: (stop: SceneStop) => number): number =>
         typeof c === 'number' ? f(stopAt(c)) : lerp(mix(c.from, f), f(stopAt(c.to)), progressOf(c, now));
@@ -129,7 +142,7 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
         amp * (L.a * Math.sin((x / L.len) * 2 * Math.PI + t * L.s + L.ph) + L.a * 0.45 * Math.sin((x / (L.len * 0.53)) * 2 * Math.PI - t * L.s * 1.3 + L.ph * 2));
  
       // Ship: glide between stops and ride its wave (worked out first so the water can be drawn around it)
-      const mobile = W <= 760;
+      const mobile = picture || W <= 760;
       const place = (stop: SceneStop) => {
         const s = mobile ? stop.shipMobile : stop.ship;
         const size = Math.min(H * s.size, W * (mobile ? 0.8 : 0.5));
@@ -167,12 +180,23 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
         return lerp(bottleX(c.from), stopAt(c.to).bottle?.x ?? BOTTLE_GONE_X, p);
       };
       let bottleAt: { x: number; y: number; w: number } | null = null;
-      const bxShare = mobile ? BOTTLE_GONE_X : bottleX(m);
+      // Phone layout: the bottle only appears in About's picture, drifting in with scroll
+      const bottleSpec = mobile ? BOTTLE_MOBILE : BOTTLE;
+      const here = typeof m === 'number' ? m : m.to;
+      const bxShare = picture
+        ? section === 1
+          ? lerp(BOTTLE_GONE_X, BOTTLE_MOBILE.x, ease(scroll ?? 1))
+          : BOTTLE_GONE_X
+        : mobile
+          ? stopAt(here).bottleMobile
+            ? BOTTLE_MOBILE.x
+            : BOTTLE_GONE_X
+          : bottleX(m);
       if (bxShare > BOTTLE_GONE_X + 0.001) {
         const bx = W * bxShare;
-        const bw = Math.min(W * BOTTLE.size, H * 0.75);
+        const bw = Math.min(W * bottleSpec.size, H * 0.75);
         const bh = bw * (278 / 600);
-        const L = LAYERS[BOTTLE.layer];
+        const L = LAYERS[bottleSpec.layer];
         const y1 = waveY(L, bx - bw * 0.3);
         const y2 = waveY(L, bx + bw * 0.3);
         const by = (y1 + y2) / 2;
@@ -222,8 +246,7 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
       bctx.fillStyle = mist;
       bctx.fillRect(0, horizonY - 50, W, 90);
 
-      // Moonlight on the water: short shimmering strokes under the moon
-      // Rows of glints under the moon's centre: narrow at the horizon, wider and more broken toward the foreground, swaying with the swell
+      // Moonlight on the water: rows of glints under the moon, narrow at the horizon and wider toward the foreground
       const drawMoonPath = (g: CanvasRenderingContext2D, fromY: number, skip: (ry: number, rx: number, w: number) => boolean) => {
         let row = 0;
         for (let ry = horizonY + 3; ry < H; row++) {
@@ -285,7 +308,7 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
         if (i === LAYERS.length - 1) drawMoonPath(fctx, H * (horizon + LAYERS[3].o * spread), (ry, rx, w) => ry < hullBottom && rx + w > x - size * 0.45 && rx < x + size * 0.45);
 
         // Ripples spreading from the bottle on its wave (front half only, so they pass in front of it)
-        if (bottleAt && i === BOTTLE.layer) {
+        if (bottleAt && i === bottleSpec.layer) {
           for (let r = 0; r < 3; r++) {
             const phase = reduce ? r / 3 : (t * 0.35 + r / 3) % 1;
             const rw = bottleAt.w * (0.45 + phase * 0.5);
@@ -313,14 +336,26 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
       ship.style.opacity = String(shipOpacity(m));
       ship.style.transform = `translate(${x - size / 2}px, ${y - size * 0.86}px) rotate(${ang + rock}deg)`;
 
-      if (!reduce) raf = requestAnimationFrame(frame);
+      if (!reduce && onScreen) raf = requestAnimationFrame(frame);
     };
  
+    // Stop drawing while the sea is scrolled out of view (phone layout), and pick up again when it returns
+    let onScreen = true;
+    const visibility = new IntersectionObserver(([entry]) => {
+      const was = onScreen;
+      onScreen = entry.isIntersecting;
+      if (onScreen && !was) {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(frame);
+      }
+    });
+    visibility.observe(box);
     raf = requestAnimationFrame(frame);
     const onResize = () => reduce && requestAnimationFrame(frame);
     window.addEventListener('resize', onResize);
     return () => {
       cancelAnimationFrame(raf);
+      visibility.disconnect();
       window.removeEventListener('resize', onResize);
     };
   }, []);
