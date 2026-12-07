@@ -23,3 +23,37 @@
 .chat-message-input {
   padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
 }
+
+/* Landing page: props sweep in from the left when a section opens */
+@keyframes landing-sweep-in {
+  from { transform: translateX(-110vw); }
+  to { transform: none; }
+}
+.landing-sweep-in {
+  animation: landing-sweep-in 1.3s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+}
+
+/* Landing page: gentle bob for floating props */
+@keyframes landing-bob {
+  50% { transform: translateY(-8px) rotate(-3deg); }
+}
+.landing-bob {
+  animation: landing-bob 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-sweep-in, .landing-bob { animation: none; }
+}
+
+/* Landing page: side rails fade in after the hero */
+@keyframes landing-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.landing-fade-in {
+  animation: landing-fade-in 0.6s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-fade-in { animation: none; }
+}
