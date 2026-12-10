@@ -16,6 +16,7 @@
     "@chatterroom/crypto": "workspace:*",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
+    "react-hot-toast": "^2.6.1",
     "react-router-dom": "^6.21.3"
   },
   "devDependencies": {

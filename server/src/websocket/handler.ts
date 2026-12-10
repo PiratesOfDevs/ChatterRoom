@@ -1,7 +1,10 @@
 import type { WebSocket } from 'ws';
 import type { FastifyRequest } from 'fastify';
 import { RoomManager } from './room-manager.js';
-import { checkRateLimit } from '../middleware/rate-limiter.js';
+import {
+  checkRateLimit,
+  checkRoomCreateLimit,
+} from '../middleware/rate-limiter.js';
 import { logger } from '../utils/logger.js';
 import { startHeartbeat } from './heartbeat.js';
 import { validateIncoming, type ClientMessage, type ValidationErrorCode } from './validator.js';
@@ -49,6 +52,14 @@ export const handleWebSocketConnection = (socket: WebSocket, req: FastifyRequest
     return;
   }
 
+  // Charge the IP budget only when this connection would create a new room.
+  if (roomManager.getRoomSize(roomId) === 0 && !checkRoomCreateLimit(clientIp)) {
+    if (socket.readyState === socket.OPEN) {
+      sendError(socket, ERROR_CODES.RATE_LIMITED);
+    }
+    socket.close(CLOSE_CODES.POLICY_VIOLATION, 'Rate limit exceeded');
+    return;
+}
   // Enforce the room capacity before anything else is set up for this socket.
   if (roomManager.joinRoom(roomId, socket) === 'full') {
     logger.warn(`Rejected connection to full ${roomTag(roomId)}`);
@@ -61,7 +72,6 @@ export const handleWebSocketConnection = (socket: WebSocket, req: FastifyRequest
   startHeartbeat(socket, () => touchIfMember(roomId, socket));
 
   socket.on('message', (raw: Buffer, isBinary: boolean) => {
-    // Rate limiting
     if (!checkRateLimit(clientIp)) {
       sendError(socket, ERROR_CODES.RATE_LIMITED);
       return;

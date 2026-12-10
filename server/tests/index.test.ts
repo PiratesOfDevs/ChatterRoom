@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import WebSocket from 'ws';
 import { buildServer, parsePort, type HealthResponse } from '../src/index.js';
+import { loadRateLimitConfig } from '../src/config.js';
 import { resetRateLimits } from '../src/middleware/rate-limiter.js';
 
 interface ErrorFrame {
@@ -380,20 +381,91 @@ describe('Fastify Server (#36)', () => {
       ws.close();
     });
 
-    it('sends RATE_LIMITED once the per-IP limit is exceeded and keeps the connection open', async () => {
-      const ws = await connect('room-rate');
-      const error = nextError(ws);
+    it('shares the message rate limit across connections from the same IP', async () => {
+      app = await buildServer();
+      const address = await app.listen({ port: 0, host: '127.0.0.1' });
+      const url = `${address.replace('http://', 'ws://')}/ws/room-rate`;
+      const openSocket = () =>
+        new Promise<WebSocket>((resolve, reject) => {
+          const socket = new WebSocket(url);
+          socket.once('open', () => resolve(socket));
+          socket.once('error', reject);
+        });
+      const [ws, peer] = await Promise.all([openSocket(), openSocket()]);
+      const wsError = nextError(ws);
+      const peerError = nextError(peer);
 
-      // The limit is 30 messages per 10 s; the 31st is rejected.
-      for (let i = 0; i < 31; i++) ws.send(JSON.stringify({ type: 'join' }));
+      const { maxMessages } = loadRateLimitConfig();
+      for (let i = 0; i <= maxMessages; i++) {
+        ws.send(JSON.stringify({ type: 'join' }));
+      }
+
+      expect(await wsError).toEqual({
+        type: 'error',
+        code: 'RATE_LIMITED',
+        message: 'Rate limit exceeded',
+      });
+      expect(ws.readyState).toBe(WebSocket.OPEN);
+
+      // Another socket from the same IP shares the exhausted message budget.
+      peer.send(JSON.stringify({ type: 'join' }));
+      expect(await peerError).toEqual({
+        type: 'error',
+        code: 'RATE_LIMITED',
+        message: 'Rate limit exceeded',
+      });
+      expect(peer.readyState).toBe(WebSocket.OPEN);
+
+      ws.close();
+      peer.close();
+    });
+
+    it('limits new room creation per IP while allowing joins to an existing room', async () => {
+      app = await buildServer();
+      const address = await app.listen({ port: 0, host: '127.0.0.1' });
+      const wsBase = `${address.replace('http://', 'ws://')}/ws`;
+      const { createMax } = loadRateLimitConfig();
+      const allowed = await Promise.all(
+        Array.from(
+          { length: createMax },
+          (_, i) =>
+            new Promise<WebSocket>((resolve, reject) => {
+              const ws = new WebSocket(`${wsBase}/room-create-${i}`);
+              ws.once('open', () => resolve(ws));
+              ws.once('error', reject);
+            }),
+        ),
+      );
+
+      const existingRoomJoin = new WebSocket(`${wsBase}/room-create-0`);
+      await new Promise<void>((resolve, reject) => {
+        existingRoomJoin.once('open', resolve);
+        existingRoomJoin.once('error', reject);
+      });
+      allowed.push(existingRoomJoin);
+
+      const denied = new WebSocket(`${wsBase}/room-create-denied`);
+      const error = nextError(denied);
+      const closed = new Promise<{ code: number; reason: string }>((resolve) => {
+        denied.once('close', (code, reason) => resolve({ code, reason: reason.toString() }));
+      });
 
       expect(await error).toEqual({
         type: 'error',
         code: 'RATE_LIMITED',
         message: 'Rate limit exceeded',
       });
-      expect(ws.readyState).toBe(WebSocket.OPEN);
-      ws.close();
+      expect(await closed).toEqual({ code: 1008, reason: 'Rate limit exceeded' });
+
+      await Promise.all(
+        allowed.map(
+          (ws) =>
+            new Promise<void>((resolve) => {
+              ws.once('close', () => resolve());
+              ws.close();
+            }),
+        ),
+      );
     });
   });
 

@@ -7,7 +7,7 @@ import type { WebSocket } from 'ws';
 export const ERROR_CODES = {
   /** The frame was malformed JSON, the wrong shape, binary, or too large. */
   INVALID_PAYLOAD: 'INVALID_PAYLOAD',
-  /** The client's IP exceeded the message rate limit; the connection stays open. */
+  /** The connection exceeded its message limit or its IP exceeded the room-creation limit. */
   RATE_LIMITED: 'RATE_LIMITED',
   /** The room is at MAX_ROOM_PARTICIPANTS; followed by close code 4001. */
   ROOM_FULL: 'ROOM_FULL',

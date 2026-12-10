@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { ChatWindow } from '../components/ChatWindow';
 import { MessageInput } from '../components/MessageInput';
 import { RoomHeader } from '../components/RoomHeader';
@@ -18,6 +19,8 @@ const TERMINAL_NOTICES: Record<TerminalStatus, string> = {
 interface ServerMessage {
   type: string;
   data?: unknown;
+  code?: string;
+  message?: string;
 }
 
 /**
@@ -69,6 +72,13 @@ export const Room: React.FC = () => {
     const handleIncoming = async () => {
       try {
         const parsed = JSON.parse(lastMessage) as ServerMessage;
+        if (parsed.type === 'error' && parsed.code === 'RATE_LIMITED') {
+          toast.error(parsed.message || '⚠️ Rate limit exceeded. Please slow down.', {
+            id: 'rate-limit-notice',
+          });
+          return;
+        }
+
         if (parsed.type === 'room_info' && parsed.data && typeof parsed.data === 'object') {
           const count = (parsed.data as { userCount?: unknown }).userCount;
           if (typeof count === 'number') {
