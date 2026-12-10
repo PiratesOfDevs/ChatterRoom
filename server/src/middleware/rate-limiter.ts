@@ -1,4 +1,3 @@
-import type { WebSocket } from 'ws';
 import { loadRateLimitConfig } from '../config.js';
 
 type BucketEntry = {
@@ -7,7 +6,7 @@ type BucketEntry = {
   lastSeenMS: number;
 };
 
-const messageBuckets = new Map<WebSocket, BucketEntry>();
+const messageBuckets = new Map<string, BucketEntry>();
 const roomCreationBuckets = new Map<string, BucketEntry>();
 
 /** Refill a keyed bucket over time, then spend one token if available. */
@@ -38,15 +37,15 @@ const consumeToken = <K>(
 };
 
 /**
- * Check the configured message limit using a token bucket keyed by connection.
+ * Check the configured message limit using a token bucket keyed by ip.
  *
- * @param connection - The WebSocket connection receiving the message
+ * @param ip - The client's ip address
  * @param now - Current time in milliseconds; injectable for deterministic tests
  * @returns Whether the message is allowed
  */
-export const checkRateLimit = (connection: WebSocket, now: number = Date.now()): boolean => {
+export const checkRateLimit = (ip: string, now: number = Date.now()): boolean => {
   const { maxMessages, windowMs } = loadRateLimitConfig();
-  return consumeToken(messageBuckets, connection, maxMessages, windowMs, now);
+  return consumeToken(messageBuckets, ip, maxMessages, windowMs, now);
 };
 
 /** Check the configured room-creation limit using a separate per-IP token bucket. */
@@ -55,10 +54,6 @@ export const checkRoomCreateLimit = (ip: string, now: number = Date.now()): bool
   return consumeToken(roomCreationBuckets, ip, createMax, createWindowMax, now);
 };
 
-/** Forget a disconnected connection's message bucket. */
-export const removeConnectionRateLimit = (connection: WebSocket): void => {
-  messageBuckets.delete(connection);
-};
 
 /**
  * Clear message and room-creation bucket state. Intended for tests, which may

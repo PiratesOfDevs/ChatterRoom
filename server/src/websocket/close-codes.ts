@@ -9,6 +9,7 @@ export const CLOSE_CODES = {
   ROOM_FULL: 4001,
   /** The room was reaped after ROOM_IDLE_TTL_MS without activity. */
   ROOM_IDLE: 4002,
+  POLICY_VIOLATION: 1008,
 } as const;
 
 export const CLOSE_REASONS = {

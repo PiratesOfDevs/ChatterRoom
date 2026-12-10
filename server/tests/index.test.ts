@@ -381,43 +381,46 @@ describe('Fastify Server (#36)', () => {
       ws.close();
     });
 
-    it('limits messages per connection and leaves another connection with its own budget', async () => {
+    it('shares the message rate limit across connections from the same IP', async () => {
       app = await buildServer();
       const address = await app.listen({ port: 0, host: '127.0.0.1' });
       const url = `${address.replace('http://', 'ws://')}/ws/room-rate`;
       const openSocket = () =>
         new Promise<WebSocket>((resolve, reject) => {
-          const ws = new WebSocket(url);
-          ws.once('open', () => resolve(ws));
-          ws.once('error', reject);
+          const socket = new WebSocket(url);
+          socket.once('open', () => resolve(socket));
+          socket.once('error', reject);
         });
       const [ws, peer] = await Promise.all([openSocket(), openSocket()]);
-      const error = nextError(ws);
+      const wsError = nextError(ws);
+      const peerError = nextError(peer);
 
       const { maxMessages } = loadRateLimitConfig();
-      for (let i = 0; i <= maxMessages; i++) ws.send(JSON.stringify({ type: 'join' }));
+      for (let i = 0; i <= maxMessages; i++) {
+        ws.send(JSON.stringify({ type: 'join' }));
+      }
 
-      expect(await error).toEqual({
+      expect(await wsError).toEqual({
         type: 'error',
         code: 'RATE_LIMITED',
         message: 'Rate limit exceeded',
       });
       expect(ws.readyState).toBe(WebSocket.OPEN);
 
-      const peerMessage = new Promise<void>((resolve) => {
-        ws.on('message', (data) => {
-          const parsed = JSON.parse(data.toString()) as { type: string };
-          if (parsed.type === 'join') resolve();
-        });
-      });
+      // Another socket from the same IP shares the exhausted message budget.
       peer.send(JSON.stringify({ type: 'join' }));
-      await peerMessage;
+      expect(await peerError).toEqual({
+        type: 'error',
+        code: 'RATE_LIMITED',
+        message: 'Rate limit exceeded',
+      });
+      expect(peer.readyState).toBe(WebSocket.OPEN);
 
       ws.close();
       peer.close();
     });
 
-    it('limits new room creation per IP and reports the rejection before closing', async () => {
+    it('limits new room creation per IP while allowing joins to an existing room', async () => {
       app = await buildServer();
       const address = await app.listen({ port: 0, host: '127.0.0.1' });
       const wsBase = `${address.replace('http://', 'ws://')}/ws`;
