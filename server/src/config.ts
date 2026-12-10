@@ -7,6 +7,21 @@ export const DEFAULT_MAX_ROOM_PARTICIPANTS = 50;
 /** Default idle time before a room is reaped: 5 minutes. */
 export const DEFAULT_ROOM_IDLE_TTL_MS = 5 * 60_000;
 
+
+
+/** Default maximum messages sent */
+export const DEFAULT_MAX_MESSAGES = 30;
+
+/** Default window for messages sent in 10 seconds */
+export const DEFAULT_WINDOW_MS = 10000;
+
+/** Default maximum number of rooms that can be created  */
+export const DEFAULT_ROOM_CREATE_MAX = 5;
+
+/** Default  window that rooms can be created in one minute*/
+export const DEFAULT_ROOM_CREATE_WINDOW_MS = 60000;
+
+
 /**
  * The idle TTL must be longer than the heartbeat liveness window (ping
  * interval + pong timeout). Otherwise a healthy room whose members only
@@ -20,6 +35,18 @@ export interface RoomLimits {
   /** Milliseconds without activity (message or pong) before a room is reaped. */
   idleTtlMs: number;
 }
+
+export interface RateLimitConfig {
+  /** max messages allowed per window */
+  maxMessages: number;
+  /** Time window for  message rate limiting in milliseconds */
+  windowMs: number;
+/** Maximum room creations allowed per room-creation window */
+  createMax: number;
+  /** Time window for room creation rate limiting in milliseconds */
+  createWindowMax: number;
+}
+
 
 /**
  * Parse a positive integer from an environment value.
@@ -57,3 +84,29 @@ export const loadRoomLimits = (env: NodeJS.ProcessEnv = process.env): RoomLimits
     MIN_ROOM_IDLE_TTL_MS,
   ),
 });
+
+/** Read rate limits from the environment */
+export const loadRateLimitConfig = (env: NodeJS.ProcessEnv = process.env): RateLimitConfig => ({
+  maxMessages: parsePositiveInt(
+    'MAX_MESSAGES',
+    env.MAX_MESSAGES,
+    DEFAULT_MAX_MESSAGES,
+  ),
+  windowMs: parsePositiveInt(
+    'WINDOWMS',
+    env.WINDOW_MS,
+    DEFAULT_WINDOW_MS,
+  ),
+  createMax: parsePositiveInt(
+    'ROOM_CREATE_MAX',
+    env.ROOM_CREATE_MAX,
+    DEFAULT_ROOM_CREATE_MAX,
+  ),
+  createWindowMax: parsePositiveInt(
+    'ROOM_CREATE_WINDOW_MS',
+    env.ROOM_CREATE_WINDOW_MS,
+    DEFAULT_ROOM_CREATE_WINDOW_MS
+  )
+})
+
+
