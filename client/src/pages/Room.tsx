@@ -1,7 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { ChatWindow } from '../components/ChatWindow';
 import { MessageInput } from '../components/MessageInput';
+import { Modal } from '../components/Modal';
 import { RoomHeader } from '../components/RoomHeader';
 import { observeChatViewport } from '../lib/chatViewport.js';
 import { useWebSocket, isTerminalStatus, type TerminalStatus } from '../hooks/useWebSocket';
@@ -45,6 +46,7 @@ export const Room: React.FC = () => {
   } = useCrypto(encryptionKey);
   const { sendMessage, connectionStatus, lastMessage } = useWebSocket(roomId ?? '');
   const { messages, userCount, addMessage, setUserCount, clearMessages } = useRoom();
+  const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
   const settledUserCountRef = useRef<number | null>(null);
   const systemNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -152,7 +154,15 @@ export const Room: React.FC = () => {
     });
   };
 
+  // Leaving is destructive (the room's messages live only in this tab), so
+  // the header button opens a confirmation dialog (#24) instead of leaving
+  // immediately. Escape/backdrop/Cancel dismiss it and focus returns here.
   const handleLeave = () => {
+    setIsLeaveConfirmOpen(true);
+  };
+
+  const handleConfirmLeave = () => {
+    setIsLeaveConfirmOpen(false);
     clearMessages();
     navigate('/');
   };
@@ -175,6 +185,33 @@ export const Room: React.FC = () => {
           onLeave={handleLeave}
         />
         <ChatWindow messages={messages} />
+        <Modal
+          open={isLeaveConfirmOpen}
+          onClose={() => setIsLeaveConfirmOpen(false)}
+          title="Leave this room?"
+        >
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            You will leave the room and the messages on this device will be cleared.
+            Anyone with the room link can still rejoin — including you.
+          </p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button
+              type="button"
+              data-autofocus
+              onClick={() => setIsLeaveConfirmOpen(false)}
+              className="min-h-9 rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-sm font-medium text-slate-800 transition-all duration-200 hover:border-amber-500/50 hover:bg-amber-500/15 hover:text-amber-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:border-slate-700 dark:bg-[#0B111A] dark:text-slate-100 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/15 dark:hover:text-amber-300"
+            >
+              Stay in room
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmLeave}
+              className="min-h-9 rounded bg-red-700 px-3 py-1.5 text-sm font-medium text-white transition-all duration-200 hover:bg-red-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:bg-red-600 dark:hover:bg-red-500 sm:px-4 sm:py-1"
+            >
+              Leave room
+            </button>
+          </div>
+        </Modal>
         <MessageInput
           onSend={handleSend}
           disabled={connectionStatus !== 'connected' || !cryptoReady}
