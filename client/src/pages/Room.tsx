@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { ChatWindow } from '../components/ChatWindow';
 import { MessageInput } from '../components/MessageInput';
@@ -7,6 +7,7 @@ import { observeChatViewport } from '../lib/chatViewport.js';
 import { useWebSocket, isTerminalStatus, type TerminalStatus } from '../hooks/useWebSocket';
 import { useCrypto } from '../hooks/useCrypto';
 import { useRoom } from '../hooks/useRoom';
+import { loadSoundEnabled, playMessageSound, saveSoundEnabled } from '../lib/sound';
 
 /** What to tell the user when the server ends the connection for good. */
 const TERMINAL_NOTICES: Record<TerminalStatus, string> = {
@@ -45,6 +46,10 @@ export const Room: React.FC = () => {
   } = useCrypto(encryptionKey);
   const { sendMessage, connectionStatus, lastMessage } = useWebSocket(roomId ?? '');
   const { messages, userCount, addMessage, setUserCount, clearMessages } = useRoom();
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => loadSoundEnabled());
+  // Mirror the toggle in a ref so the incoming-message effect can read the
+  // latest choice without re-running (and re-processing `lastMessage`) on toggle.
+  const soundEnabledRef = useRef(soundEnabled);
   const settledUserCountRef = useRef<number | null>(null);
   const systemNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -113,6 +118,7 @@ export const Room: React.FC = () => {
               timestamp: Date.now(),
               isMine: false,
             });
+            playMessageSound('received', { enabled: soundEnabledRef.current });
           }
         }
       } catch {
@@ -150,6 +156,14 @@ export const Room: React.FC = () => {
       timestamp: Date.now(),
       isMine: true,
     });
+    playMessageSound('sent', { enabled: soundEnabledRef.current });
+  };
+
+  const handleToggleSound = () => {
+    const next = !soundEnabledRef.current;
+    soundEnabledRef.current = next;
+    setSoundEnabled(next);
+    saveSoundEnabled(next);
   };
 
   const handleLeave = () => {
@@ -173,6 +187,8 @@ export const Room: React.FC = () => {
           userCount={userCount}
           isEncrypted={cryptoReady}
           onLeave={handleLeave}
+          soundEnabled={soundEnabled}
+          onToggleSound={handleToggleSound}
         />
         <ChatWindow messages={messages} />
         <MessageInput

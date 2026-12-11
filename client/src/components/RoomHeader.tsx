@@ -5,6 +5,10 @@ export interface RoomHeaderProps {
   userCount: number;
   isEncrypted?: boolean;
   onLeave?: () => void;
+  /** Whether sent/received message sounds are on. Only used with `onToggleSound`. */
+  soundEnabled?: boolean;
+  /** When provided, a mute/unmute toggle for message sounds is shown. */
+  onToggleSound?: () => void;
 }
 
 const AnchorEmblem: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -52,6 +56,8 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   userCount,
   isEncrypted = true,
   onLeave,
+  soundEnabled = true,
+  onToggleSound,
 }) => {
   const handleCopyLink = async () => {
     try {
@@ -92,6 +98,17 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
         </p>
       </div>
       <div className="flex items-center gap-2">
+        {onToggleSound && (
+          <button
+            type="button"
+            onClick={onToggleSound}
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'Mute message sounds' : 'Unmute message sounds'}
+            className="min-h-9 rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-800 transition-all duration-200 hover:border-amber-500/50 hover:bg-amber-500/15 hover:text-amber-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:border-slate-700 dark:bg-[#0B111A] dark:text-slate-100 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/15 dark:hover:text-amber-300 sm:px-4 sm:py-1 sm:text-sm"
+          >
+            {soundEnabled ? '🔊 Sound on' : '🔇 Muted'}
+          </button>
+        )}
         <button
           type="button"
           onClick={handleCopyLink}
