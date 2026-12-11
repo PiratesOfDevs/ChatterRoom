@@ -1,18 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-
-/**
- * Generates a cryptographically random hex string to use as a room key.
- * @param length - Number of random bytes (default 32 for 256-bit key)
- * @returns Hex-encoded random string
- */
-const generateRandomKey = (length = 32): string => {
-  const bytes = new Uint8Array(length);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes)
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-};
+import { generateRoomKey } from "@chatterroom/crypto";
 
 /**
  * Generates a random room ID.
@@ -27,6 +15,23 @@ const generateRoomId = (): string => {
 };
 
 /**
+ * Builds the path for a freshly created room.
+ *
+ * The room key is 32 random bytes encoded as 43 unpadded base64url
+ * characters (`generateRoomKey()`, #57/#60) and carried in the URL hash
+ * fragment, so it is never sent to the server. The room side
+ * (`resolveRoomKey` in `useCrypto`) accepts this format as well as legacy
+ * 64-char hex links.
+ *
+ * @returns A `/room/<id>#<base64url-key>` path
+ */
+export const createRoomPath = async (): Promise<string> => {
+  const roomId = generateRoomId();
+  const key = await generateRoomKey();
+  return `/room/${roomId}#${key}`;
+};
+
+/**
  * Landing page component.
  * Provides a "Create Room" button that generates a new room with a
  * cryptographic key embedded in the URL hash fragment.
@@ -34,10 +39,8 @@ const generateRoomId = (): string => {
 export const Home: React.FC = () => {
   const navigate = useNavigate();
 
-  const handleCreateRoom = () => {
-    const roomId = generateRoomId();
-    const key = generateRandomKey();
-    navigate(`/room/${roomId}#${key}`);
+  const handleCreateRoom = async () => {
+    navigate(await createRoomPath());
   };
 
   return (
