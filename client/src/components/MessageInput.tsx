@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
 
 export const DEFAULT_MAX_LENGTH = 2000;
 const MAX_TEXTAREA_HEIGHT_PX = 144; // ~6 lines
@@ -45,8 +46,9 @@ export const MessageInput: React.FC<MessageInputProps> = ({
   disabled = false,
   isEncrypted = true,
   maxLength = DEFAULT_MAX_LENGTH,
-  placeholder = 'Send a message across the deck…',
+  placeholder,
 }) => {
+  const { t } = useLanguage();
   const [text, setText] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -102,8 +104,8 @@ export const MessageInput: React.FC<MessageInputProps> = ({
         <div className="flex min-w-0 flex-1 items-end gap-2 rounded-lg border border-slate-300 bg-slate-100 px-3 py-2 transition-all duration-200 focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-500/40 dark:border-slate-700 dark:bg-[#0B111A] dark:focus-within:border-amber-400 dark:focus-within:ring-amber-400/40 sm:px-4">
           <span
             role="img"
-            aria-label={isEncrypted ? 'End-to-end encrypted' : 'Encryption initializing'}
-            title={isEncrypted ? 'End-to-end encrypted' : 'Encryption initializing…'}
+            aria-label={isEncrypted ? t('endToEndEncrypted') : t('encryptionInitializing')}
+            title={isEncrypted ? t('endToEndEncrypted') : `${t('encryptionInitializing')}…`}
             className={`mb-0.5 select-none text-base leading-6 ${
               isEncrypted
                 ? 'text-emerald-600 dark:text-emerald-400'
@@ -120,9 +122,9 @@ export const MessageInput: React.FC<MessageInputProps> = ({
             onChange={handleChange}
             onKeyDown={handleKeyDown}
             maxLength={maxLength}
-            placeholder={placeholder}
+            placeholder={placeholder ?? t('messagePlaceholder')}
             disabled={disabled}
-            aria-label="Message input"
+            aria-label={t('messageInputLabel')}
             className="max-h-36 min-w-0 flex-1 resize-none bg-transparent text-base leading-6 text-slate-900 placeholder-slate-500 outline-none disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-100 dark:placeholder-slate-400"
           />
         </div>
@@ -132,21 +134,21 @@ export const MessageInput: React.FC<MessageInputProps> = ({
           disabled={!canSend}
           className="min-h-11 shrink-0 rounded-lg bg-amber-500 px-4 py-2 font-semibold text-[#0B111A] transition-all duration-200 hover:bg-amber-400 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 disabled:cursor-not-allowed disabled:opacity-50 sm:px-6"
         >
-          Send
+          {t('send')}
         </button>
       </div>
 
       <div className="mx-auto mt-1.5 flex max-w-3xl items-center justify-between px-1 text-xs text-slate-500 dark:text-slate-400">
         <span className="hidden sm:inline">
-          Press{' '}
+          {t('press')}{' '}
           <kbd className="rounded bg-slate-200 px-1 py-0.5 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             Enter
           </kbd>{' '}
-          to send,{' '}
+          {t('toSend')}{' '}
           <kbd className="rounded bg-slate-200 px-1 py-0.5 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
             Shift+Enter
           </kbd>{' '}
-          for a new line
+          {t('forNewLine')}
         </span>
         <span
           aria-live="polite"
