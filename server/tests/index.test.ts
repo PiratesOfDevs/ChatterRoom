@@ -138,6 +138,14 @@ describe('Fastify Server (#36)', () => {
       data: { publicKey: 'key' },
     });
 
+    const typingReceived = receiveType(recipient, 'typing');
+    sender.send(JSON.stringify({ type: 'typing', data: { isTyping: true }, timestamp: 12345 }));
+    expect(JSON.parse(await typingReceived)).toEqual({
+      type: 'typing',
+      data: { isTyping: true },
+      timestamp: 12345,
+    });
+
     const leaveReceived = receiveType(recipient, 'leave');
     sender.send(JSON.stringify({ type: 'leave' }));
     expect(JSON.parse(await leaveReceived)).toEqual({ type: 'leave' });

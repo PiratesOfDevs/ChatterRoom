@@ -105,6 +105,10 @@ export const onMessage = (roomId: string, sender: WebSocket, message: ClientMess
       // Backward-compatible alias for the original chat message protocol.
       roomManager.broadcastToRoom(roomId, JSON.stringify(message), sender);
       break;
+    case 'typing':
+      // Relay lightweight typing status without storing any content.
+      roomManager.broadcastToRoom(roomId, JSON.stringify(message), sender);
+      break;
     default: {
       const unreachable: never = message;
       void unreachable;

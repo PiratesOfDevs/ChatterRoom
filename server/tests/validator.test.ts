@@ -54,6 +54,13 @@ describe('validateIncoming: valid frames', () => {
     expect(validateIncoming(frame({ type, data: 'client-1' })).ok).toBe(true);
   });
 
+  it.each([true, false])('accepts typing with isTyping=%s', (isTyping) => {
+    expect(validateIncoming(frame({ type: 'typing', data: { isTyping } }))).toEqual({
+      ok: true,
+      message: { type: 'typing', data: { isTyping } },
+    });
+  });
+
   it('keeps a finite timestamp', () => {
     expect(validateIncoming(frame({ type: 'leave', timestamp: 1700000000000 }))).toEqual({
       ok: true,
@@ -102,6 +109,12 @@ describe('validateIncoming: invalid shapes', () => {
     ['join string over cap', frame({ type: 'join', data: 'a'.repeat(MAX_PRESENCE_DATA_LENGTH + 1) })],
     ['leave object over cap', frame({ type: 'leave', data: { id: 'a'.repeat(MAX_PRESENCE_DATA_LENGTH) } })],
     ['join with extra key', frame({ type: 'join', extra: true })],
+    ['typing without data', frame({ type: 'typing' })],
+    ['typing with null data', frame({ type: 'typing', data: null })],
+    ['typing with string data', frame({ type: 'typing', data: 'typing' })],
+    ['typing with empty object', frame({ type: 'typing', data: {} })],
+    ['typing with non-boolean isTyping', frame({ type: 'typing', data: { isTyping: 'true' } })],
+    ['typing with extra plaintext key', frame({ type: 'typing', data: { isTyping: true, content: 'secret' } })],
     ['timestamp as string', frame({ type: 'leave', timestamp: 'now' })],
     ['timestamp null (NaN or Infinity)', frame({ type: 'leave', timestamp: null })],
     ['array', Buffer.from('[]')],

@@ -1,9 +1,11 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import { ChatWindow } from '../components/ChatWindow';
 import { MessageInput } from '../components/MessageInput';
 import { RoomHeader } from '../components/RoomHeader';
+import { TypingIndicator } from '../components/TypingIndicator';
 import { observeChatViewport } from '../lib/chatViewport.js';
+import { createRemoteTypingTracker, type RemoteTypingTracker } from '../lib/typing';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useCrypto } from '../hooks/useCrypto';
 import { useRoom } from '../hooks/useRoom';
@@ -33,16 +35,23 @@ export const Room: React.FC = () => {
   const { keys, encrypt, decrypt, isReady: cryptoReady } = useCrypto(encryptionKey);
   const { sendMessage, connectionStatus, lastMessage } = useWebSocket(roomId ?? '');
   const { messages, userCount, addMessage, setUserCount, clearMessages } = useRoom();
+  const [isPeerTyping, setIsPeerTyping] = useState(false);
   const settledUserCountRef = useRef<number | null>(null);
   const systemNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const remoteTypingRef = useRef<RemoteTypingTracker | null>(null);
 
   useEffect(() => {
+    const tracker = createRemoteTypingTracker(setIsPeerTyping);
+    remoteTypingRef.current = tracker;
     settledUserCountRef.current = null;
     if (systemNoticeTimerRef.current) {
       clearTimeout(systemNoticeTimerRef.current);
       systemNoticeTimerRef.current = null;
     }
     return () => {
+      tracker.dispose();
+      remoteTypingRef.current = null;
+      setIsPeerTyping(false);
       if (systemNoticeTimerRef.current) {
         clearTimeout(systemNoticeTimerRef.current);
         systemNoticeTimerRef.current = null;
@@ -61,6 +70,9 @@ export const Room: React.FC = () => {
           const count = (parsed.data as { userCount?: unknown }).userCount;
           if (typeof count === 'number') {
             setUserCount(count);
+            if (count <= 1) {
+              remoteTypingRef.current?.clear();
+            }
 
             if (settledUserCountRef.current === null) {
               settledUserCountRef.current = count;
@@ -91,7 +103,16 @@ export const Room: React.FC = () => {
           return;
         }
 
+        if (parsed.type === 'typing' && parsed.data && typeof parsed.data === 'object') {
+          const isTyping = (parsed.data as { isTyping?: unknown }).isTyping;
+          if (typeof isTyping === 'boolean') {
+            remoteTypingRef.current?.handleTypingEvent(isTyping);
+          }
+          return;
+        }
+
         if (parsed.type === 'chat' && typeof parsed.data === 'string' && cryptoReady) {
+          remoteTypingRef.current?.clear();
           const plaintext = await decrypt(parsed.data);
           if (!cancelled) {
             addMessage({
@@ -127,6 +148,20 @@ export const Room: React.FC = () => {
     });
   };
 
+  const handleTypingChange = useCallback(
+    (isTyping: boolean) => {
+      if (connectionStatus !== 'connected' || !cryptoReady) return;
+      sendMessage(
+        JSON.stringify({
+          type: 'typing',
+          data: { isTyping },
+          timestamp: Date.now(),
+        }),
+      );
+    },
+    [connectionStatus, cryptoReady, sendMessage],
+  );
+
   const handleLeave = () => {
     clearMessages();
     navigate('/');
@@ -150,8 +185,10 @@ export const Room: React.FC = () => {
           onLeave={handleLeave}
         />
         <ChatWindow messages={messages} />
+        <TypingIndicator isTyping={isPeerTyping} />
         <MessageInput
           onSend={handleSend}
+          onTypingChange={handleTypingChange}
           disabled={connectionStatus !== 'connected' || !cryptoReady}
           isEncrypted={cryptoReady}
         />

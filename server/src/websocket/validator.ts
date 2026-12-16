@@ -21,6 +21,11 @@ export type EncryptedData = EncryptedPayload | string;
 /** Small opaque data: a non-empty string or a non-empty plain object. */
 export type OpaqueData = string | Record<string, unknown>;
 
+/** Lightweight typing status payload; never carries message content. */
+export interface TypingData {
+  isTyping: boolean;
+}
+
 interface Envelope {
   timestamp?: number;
 }
@@ -28,7 +33,8 @@ interface Envelope {
 export type ClientMessage =
   | ({ type: 'chat' | 'message'; data: EncryptedData } & Envelope)
   | ({ type: 'key-exchange'; data: OpaqueData } & Envelope)
-  | ({ type: 'join' | 'leave'; data?: OpaqueData } & Envelope);
+  | ({ type: 'join' | 'leave'; data?: OpaqueData } & Envelope)
+  | ({ type: 'typing'; data: TypingData } & Envelope);
 
 export type ValidationErrorCode = 'PAYLOAD_TOO_LARGE' | 'INVALID_JSON' | 'INVALID_SHAPE';
 
@@ -92,6 +98,15 @@ const presence = (type: 'join' | 'leave', data: unknown, envelope: Envelope): Va
     : fail('INVALID_SHAPE');
 };
 
+/** Exactly {isTyping: boolean}; never carries message content. */
+const isTypingData = (value: unknown): value is TypingData =>
+  isPlainObject(value) && hasOnlyKeys(value, ['isTyping']) && typeof value.isTyping === 'boolean';
+
+const typing = (data: unknown, envelope: Envelope): ValidationResult =>
+  isTypingData(data)
+    ? { ok: true, message: { type: 'typing', data, ...envelope } }
+    : fail('INVALID_SHAPE');
+
 /**
  * Validate one raw incoming WebSocket frame.
  * Never reads or logs the encrypted contents; checks type, shape and size only.
@@ -129,6 +144,8 @@ export const validateIncoming = (raw: Buffer, isBinary = false): ValidationResul
       return presence('join', data, envelope);
     case 'leave':
       return presence('leave', data, envelope);
+    case 'typing':
+      return typing(data, envelope);
     default:
       return fail('INVALID_SHAPE');
   }

@@ -1,10 +1,19 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  TYPING_IDLE_TIMEOUT_MS,
+  TYPING_THROTTLE_MS,
+  createTypingController,
+  type TypingController,
+} from '../lib/typing';
+
+export { TYPING_IDLE_TIMEOUT_MS, TYPING_THROTTLE_MS, createTypingController };
 
 export const DEFAULT_MAX_LENGTH = 2000;
 const MAX_TEXTAREA_HEIGHT_PX = 144; // ~6 lines
 
 export interface MessageInputProps {
   onSend: (message: string) => void;
+  onTypingChange?: (isTyping: boolean) => void;
   disabled?: boolean;
   isEncrypted?: boolean;
   maxLength?: number;
@@ -42,6 +51,7 @@ export const canSendMessage = (
  */
 export const MessageInput: React.FC<MessageInputProps> = ({
   onSend,
+  onTypingChange,
   disabled = false,
   isEncrypted = true,
   maxLength = DEFAULT_MAX_LENGTH,
@@ -49,6 +59,30 @@ export const MessageInput: React.FC<MessageInputProps> = ({
 }) => {
   const [text, setText] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const onTypingChangeRef = useRef(onTypingChange);
+  const typingControllerRef = useRef<TypingController | null>(null);
+
+  useEffect(() => {
+    onTypingChangeRef.current = onTypingChange;
+  }, [onTypingChange]);
+
+  useEffect(() => {
+    const controller = createTypingController((isTyping) => {
+      onTypingChangeRef.current?.(isTyping);
+    });
+    typingControllerRef.current = controller;
+    return () => {
+      controller.stop();
+      controller.dispose();
+      typingControllerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (disabled) {
+      typingControllerRef.current?.stop();
+    }
+  }, [disabled]);
 
   const canSend = canSendMessage(text, disabled, maxLength);
   const charCount = text.length;
@@ -63,6 +97,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
 
   const submitMessage = () => {
     if (!canSend) return;
+    typingControllerRef.current?.stop();
     onSend(text.trim());
     setText('');
     if (textareaRef.current) {
@@ -76,8 +111,15 @@ export const MessageInput: React.FC<MessageInputProps> = ({
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setText(e.target.value);
+    const nextValue = e.target.value;
+    setText(nextValue);
     resizeTextarea(e.target);
+
+    if (!disabled && nextValue.trim().length > 0) {
+      typingControllerRef.current?.notifyActivity();
+    } else {
+      typingControllerRef.current?.stop();
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
