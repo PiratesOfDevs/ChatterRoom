@@ -21,7 +21,7 @@ const ARROWS = {
 };
 
 /**
- * A round control drawn as a riveted brass medallion with an arrow, for previous/next section.
+ * Reusable brass control for navigation and menu actions.
  * Hover lifts it and brightens the ring and arrow; pressing pushes it into its shadow.
  */
 export const BrassControlButton: React.FC<BrassControlButtonProps> = ({ direction, className = '', disabled, ...rest }) => {

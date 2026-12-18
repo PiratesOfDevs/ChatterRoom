@@ -124,7 +124,6 @@ export const LandingStage: React.FC<LandingStageProps> = ({ section, onNavigate,
               Try it
             </WoodenButton>
           </header>
-          {/* Hero  */}
           <HeroSection onSetSail={onCreateRoom} onExplore={() => onNavigate(1)} />
         </div>
       )}
@@ -137,7 +136,6 @@ export const LandingStage: React.FC<LandingStageProps> = ({ section, onNavigate,
         <NoticeBoardWall ref={timber} />
         {content !== null && content > 0 && (
           <div ref={contentRef} key={content} className="absolute inset-0">
-            {/* About: what ChatterRoom is */}
             {content === 1 && <AboutSection onTryIt={onCreateRoom} />}
             {content === 2 && <FeaturesSection />}
             {content === 3 && <TechStackSection />}

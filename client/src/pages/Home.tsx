@@ -5,7 +5,6 @@ import { MobileLanding } from '../components/landing/mobile/MobileLanding';
 import { DESKTOP_LANDING, useMediaQuery } from '../components/landing/useMediaQuery';
 
 
-
 /**
  * Generates a cryptographically random hex string to use as a room key.
  * @param length - Number of random bytes (default 32 for 256-bit key)
@@ -42,7 +41,7 @@ export const Home: React.FC = () => {
   // Current landing page section (0 = hero, 1 = About, 2 = Features, 3 = Tech stack, 4 = Crew)
   const [section, setSection] = useState(0);
 
-  // Wide screens get the full-screen sections with cinematic transitions; phones get one naturally scrolling page
+  // Full-screen sections require both the minimum viewport width and height.
   const desktop = useMediaQuery(DESKTOP_LANDING);
 
 
@@ -53,7 +52,6 @@ export const Home: React.FC = () => {
   };
 
   return desktop ? (
-    // Sea, hero, side rails and sections, with every transition between them coordinated by the stage
     <LandingStage section={section} onNavigate={setSection} onCreateRoom={handleCreateRoom} />
   ) : (
     <MobileLanding onCreateRoom={handleCreateRoom} />

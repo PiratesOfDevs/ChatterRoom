@@ -14,10 +14,11 @@ interface SceneStop {
  
 /** One stop per section, in page order. */
 export const STOPS: SceneStop[] = [
+  // Home
   { horizon: 0.6, spread: 1.05, amp: 1.25, ship: { x: 0.73, size: 0.66, layer: 2 }, shipMobile: { x: 0.46, size: 0.68, layer: 1 } },
-  //About
+  // About
   { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0, bottle: { x: 0.27, size: 0.3, layer: 3 }, bottleMobile: { x: 0.48, size: 0.62, layer: 3 } },
-  //Features, Tech stack and Crew cover the sea with their own backgrounds; it rests as on About, with the ship gone and no bottle
+  // The ocean retains its About position behind subsequent sections.
   { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0 },
   { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0 },
   { horizon: 0.45, spread: 0.85, amp: 0.7, ship: { x: 0.83, size: 0.05, layer: 0 }, shipMobile: { x: 0.8, size: 0.06, layer: 0 }, shipOpacity: 0 },

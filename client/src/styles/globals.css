@@ -45,7 +45,7 @@
   .landing-sweep-in, .landing-bob { animation: none; }
 }
 
-/* Landing page: side rails fade in after the hero */
+/* Landing page: fade-in entrance for section content */
 @keyframes landing-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }

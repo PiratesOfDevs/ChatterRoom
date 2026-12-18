@@ -7,7 +7,7 @@ interface CrewMember {
   name?: string; // full name, when known
 }
 
-// Contributors from the repo history (7 Dec 2026). Full names only where the commits confirm them.
+// Contributors are maintained manually using Git commit metadata; full names are included only where the commits confirm them.
 const CREW: CrewMember[] = [
   { login: 'JasonMomanyi', name: 'Jason Momanyi' },
   { login: 'bigaddict' },

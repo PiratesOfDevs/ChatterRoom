@@ -22,7 +22,7 @@ interface BoardArt {
 
 // Board shapes per variant, all with the same carved border, grain, scratches, worn edge, nails and knot
 const VARIANTS: Record<WoodenButtonVariant, BoardArt> = {
-  // Hero primary CTA: a two-plank signboard
+  // Two-plank signboard
   signboard: {
     viewBox: '0 0 260 64',
     board: 'M6 7 L22 3 L90 5 L128 2 L150 4 L155 9 L160 4 L248 3 L256 10 L254 28 L257 44 L252 58 L232 62 L170 60 L126 63 L64 61 L14 63 L4 55 L6 36 L3 20 Z',
@@ -35,7 +35,7 @@ const VARIANTS: Record<WoodenButtonVariant, BoardArt> = {
     knot: [212, 45, 6],
     padding: 'px-10 py-4 text-lg',
   },
-  // Hero secondary CTA: a single plank, same height as the signboard
+  // Single plank, same height as the signboard
   plank: {
     viewBox: '0 0 230 64',
     board: 'M5 9 L16 4 L84 7 L120 5 L216 3 L225 11 L222 26 L226 40 L221 57 L200 61 L120 59 L60 62 L12 60 L4 50 L7 32 L3 18 Z',
@@ -47,7 +47,7 @@ const VARIANTS: Record<WoodenButtonVariant, BoardArt> = {
     knot: [78, 46, 6],
     padding: 'px-9 py-4 text-lg',
   },
-  // Header CTA: a compact plaque with chamfered corners
+  // Compact plaque with chamfered corners
   plaque: {
     viewBox: '0 0 120 44',
     board: 'M8 4 L60 5 L112 3 L117 10 L116 34 L111 41 L60 40 L9 42 L3 35 L4 9 Z',
