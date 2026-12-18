@@ -79,12 +79,15 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
   const move = useRef<Move | number>(section);
   const scrolled = useRef(scrollProgress);
   scrolled.current = scrollProgress;
+  const requestDraw = useRef<(() => void) | null>(null);
  
   useEffect(() => {
     const now = performance.now();
     const m = settle(move.current, now);
     if ((typeof m === 'number' ? m : m.to) === section) return;
     move.current = { from: m, to: section, start: now };
+    // With reduced motion there is no running draw loop to pick up the new section
+    requestDraw.current?.();
   }, [section]);
  
   useEffect(() => {
@@ -99,7 +102,8 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
     const fctx = front.getContext('2d');
     if (!bctx || !fctx) return;
  
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reduce = motionQuery.matches;
     const stars = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random() * 0.7, r: Math.random() * 1.4 + 0.3, p: Math.random() * 6 }));
     let W = 0;
     let H = 0;
@@ -121,6 +125,7 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
     const stopAt = (i: number) => STOPS[Math.min(i, STOPS.length - 1)];
  
     const frame = (now: number) => {
+      raf = 0;
       resize();
       const t = reduce ? 0 : now / 1000;
       // Phone Home picture: scroll position, not time, moves the ship towards About's stop
@@ -340,24 +345,35 @@ export const AnimatedOceanBackground: React.FC<AnimatedOceanBackgroundProps> = (
       if (!reduce && onScreen) raf = requestAnimationFrame(frame);
     };
  
+    // At most one frame is ever pending, so a draw request never starts a second loop
+    const draw = () => {
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    requestDraw.current = draw;
+
     // Stop drawing while the sea is scrolled out of view (phone layout), and pick up again when it returns
     let onScreen = true;
     const visibility = new IntersectionObserver(([entry]) => {
       const was = onScreen;
       onScreen = entry.isIntersecting;
-      if (onScreen && !was) {
-        cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(frame);
-      }
+      if (onScreen && !was) draw();
     });
     visibility.observe(box);
-    raf = requestAnimationFrame(frame);
-    const onResize = () => reduce && requestAnimationFrame(frame);
+    draw();
+    const onResize = () => reduce && draw();
     window.addEventListener('resize', onResize);
+    // Turning reduced motion on draws the destination scene once; turning it off restarts the loop
+    const onMotionChange = () => {
+      reduce = motionQuery.matches;
+      draw();
+    };
+    motionQuery.addEventListener('change', onMotionChange);
     return () => {
       cancelAnimationFrame(raf);
+      requestDraw.current = null;
       visibility.disconnect();
       window.removeEventListener('resize', onResize);
+      motionQuery.removeEventListener('change', onMotionChange);
     };
   }, []);
  
