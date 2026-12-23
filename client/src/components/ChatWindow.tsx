@@ -45,6 +45,22 @@ export const scrollToLatestMessage = (
 };
 
 /**
+ * Build the screen-reader announcement for the latest incoming message (#24).
+ *
+ * Only messages not sent by this user are announced (peer chat and system
+ * notices) — your own messages are already known to you and echoing them
+ * back through a live region is noise. Returns `''` when nothing incoming
+ * has arrived yet.
+ */
+export const getIncomingAnnouncement = (messages: ChatMessage[]): string => {
+  const latest = [...messages].reverse().find((message) => !message.isMine);
+  if (!latest) return '';
+  return latest.type === 'system'
+    ? latest.content
+    : `New message from ${latest.sender}: ${latest.content}`;
+};
+
+/**
  * Displays a scrollable list of chat and system messages,
  * auto-scrolling to the latest message as new ones arrive.
  */
@@ -57,10 +73,16 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ messages }) => {
     }
   }, [messages.length]);
 
+  const incomingAnnouncement = getIncomingAnnouncement(messages);
+  const latestIncoming = [...messages].reverse().find((message) => !message.isMine);
+
   return (
+    <>
+    {/* The feed itself is aria-live="off": announcements are made once, by
+        the dedicated polite announcer below, for incoming messages only. */}
     <div
       role="log"
-      aria-live="polite"
+      aria-live="off"
       aria-label="Chat messages"
       className="chat-message-feed min-h-0 flex-1 overflow-y-auto overflow-x-hidden rounded-xl bg-slate-50/70 p-3 text-slate-900 transition-colors duration-300 dark:bg-[#0B111A] dark:text-slate-100 sm:p-4"
       >
@@ -110,5 +132,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ messages }) => {
         </div>
       )}
     </div>
+    {incomingAnnouncement && (
+      <div key={latestIncoming?.id} role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {incomingAnnouncement}
+      </div>
+    )}
+    </>
   );
 };
