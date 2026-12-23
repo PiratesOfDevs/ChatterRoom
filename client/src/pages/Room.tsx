@@ -8,12 +8,14 @@ import { useWebSocket, isTerminalStatus, type TerminalStatus } from '../hooks/us
 import { useCrypto } from '../hooks/useCrypto';
 import { useRoom } from '../hooks/useRoom';
 import { loadSoundEnabled, playMessageSound, saveSoundEnabled } from '../lib/sound';
+import { useLanguage } from '../i18n/LanguageContext';
+import type { TranslationKey } from '../i18n/i18n';
 
-/** What to tell the user when the server ends the connection for good. */
-const TERMINAL_NOTICES: Record<TerminalStatus, string> = {
-  'invalid-room': 'This room link is invalid.',
-  'room-full': 'This room is full. Try again later or start a new room.',
-  'room-closed': 'This room was closed after a period of inactivity. Start a new room to keep chatting.',
+/** What to tell the user when the server ends the connection for good (translation keys, #25). */
+const TERMINAL_NOTICES: Record<TerminalStatus, TranslationKey> = {
+  'invalid-room': 'invalidRoomNotice',
+  'room-full': 'roomFullNotice',
+  'room-closed': 'roomClosedNotice',
 };
 
 interface ServerMessage {
@@ -50,6 +52,11 @@ export const Room: React.FC = () => {
   // Mirror the toggle in a ref so the incoming-message effect can read the
   // latest choice without re-running (and re-processing `lastMessage`) on toggle.
   const soundEnabledRef = useRef(soundEnabled);
+  const { t } = useLanguage();
+  // Latest translator for use inside async/effect callbacks, so switching
+  // language never re-runs those effects (which would duplicate notices).
+  const tRef = useRef(t);
+  tRef.current = t;
   const settledUserCountRef = useRef<number | null>(null);
   const systemNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -95,7 +102,7 @@ export const Room: React.FC = () => {
                 addMessage({
                   id: crypto.randomUUID(),
                   sender: 'System',
-                  content: count > settled ? 'A user joined the room' : 'A user left the room',
+                  content: tRef.current(count > settled ? 'userJoined' : 'userLeft'),
                   timestamp: Date.now(),
                   isMine: false,
                   type: 'system',
@@ -138,7 +145,7 @@ export const Room: React.FC = () => {
     addMessage({
       id: crypto.randomUUID(),
       sender: 'System',
-      content: TERMINAL_NOTICES[connectionStatus],
+      content: tRef.current(TERMINAL_NOTICES[connectionStatus]),
       timestamp: Date.now(),
       isMine: false,
       type: 'system',
@@ -174,7 +181,7 @@ export const Room: React.FC = () => {
   if (!roomId || !encryptionKey || cryptoError) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-900 text-white">
-        <p className="text-red-400">Invalid room link.</p>
+        <p className="text-red-400">{t('invalidRoomLink')}</p>
       </div>
     );
   }

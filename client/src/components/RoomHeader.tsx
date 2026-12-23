@@ -1,4 +1,6 @@
 import React from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
+import { LanguageSelector } from './LanguageSelector';
 
 export interface RoomHeaderProps {
   roomId: string;
@@ -59,6 +61,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
   soundEnabled = true,
   onToggleSound,
 }) => {
+  const { t } = useLanguage();
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -78,7 +81,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
             <SkullEmblem className="h-4 w-4" />
           </span>
           <h2 className="text-base font-bold tracking-wide sm:text-lg">
-            🏴‍☠️ Room {roomId.slice(0, 8)}
+            🏴‍☠️ {t('room')} {roomId.slice(0, 8)}
           </h2>
           <span
             className={`rounded-full px-2 py-0.5 text-xs font-medium transition-colors duration-200 ${
@@ -87,13 +90,13 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
                 : 'border border-amber-700/50 bg-amber-950/60 text-amber-300'
             }`}
           >
-            {isEncrypted ? '🔒 E2E Encrypted' : '⏳ Initializing…'}
+            {isEncrypted ? `🔒 ${t('e2eEncrypted')}` : `⏳ ${t('initializingEncryption')}`}
           </span>
         </div>
         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300 sm:text-sm">
           <AnchorEmblem className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
           <span>
-            {userCount} crewmate{userCount !== 1 ? 's' : ''} online
+            {t(userCount !== 1 ? 'crewmatesOnline' : 'crewmateOnline', { count: userCount })}
           </span>
         </p>
       </div>
@@ -103,18 +106,19 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
             type="button"
             onClick={onToggleSound}
             aria-pressed={soundEnabled}
-            aria-label={soundEnabled ? 'Mute message sounds' : 'Unmute message sounds'}
+            aria-label={soundEnabled ? t('muteSounds') : t('unmuteSounds')}
             className="min-h-9 rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-800 transition-all duration-200 hover:border-amber-500/50 hover:bg-amber-500/15 hover:text-amber-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:border-slate-700 dark:bg-[#0B111A] dark:text-slate-100 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/15 dark:hover:text-amber-300 sm:px-4 sm:py-1 sm:text-sm"
           >
-            {soundEnabled ? '🔊 Sound on' : '🔇 Muted'}
+            {soundEnabled ? `🔊 ${t('soundOn')}` : `🔇 ${t('soundMuted')}`}
           </button>
         )}
+        <LanguageSelector />
         <button
           type="button"
           onClick={handleCopyLink}
           className="min-h-9 rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-800 transition-all duration-200 hover:border-amber-500/50 hover:bg-amber-500/15 hover:text-amber-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 dark:border-slate-700 dark:bg-[#0B111A] dark:text-slate-100 dark:hover:border-amber-400/50 dark:hover:bg-amber-500/15 dark:hover:text-amber-300 sm:px-4 sm:py-1 sm:text-sm"
         >
-          Copy Link
+          {t('copyLink')}
         </button>
         {onLeave && (
           <button
@@ -122,7 +126,7 @@ export const RoomHeader: React.FC<RoomHeaderProps> = ({
             onClick={onLeave}
             className="min-h-9 rounded bg-red-700 px-3 py-1.5 text-xs font-medium text-white transition-all duration-200 hover:bg-red-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400 dark:bg-red-600 dark:hover:bg-red-500 sm:px-4 sm:py-1 sm:text-sm"
           >
-            Leave Room
+            {t('leaveRoom')}
           </button>
         )}
       </div>

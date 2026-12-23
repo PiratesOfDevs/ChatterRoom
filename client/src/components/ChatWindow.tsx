@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useLanguage } from '../i18n/LanguageContext';
 import { MessageBubble } from './MessageBubble';
 
 /** Represents a single chat or system message. */
@@ -49,6 +50,7 @@ export const scrollToLatestMessage = (
  * auto-scrolling to the latest message as new ones arrive.
  */
 export const ChatWindow: React.FC<ChatWindowProps> = ({ messages }) => {
+  const { t } = useLanguage();
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -61,7 +63,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ messages }) => {
     <div
       role="log"
       aria-live="polite"
-      aria-label="Chat messages"
+      aria-label={t('chatMessages')}
       className="chat-message-feed min-h-0 flex-1 overflow-y-auto overflow-x-hidden rounded-xl bg-slate-50/70 p-3 text-slate-900 transition-colors duration-300 dark:bg-[#0B111A] dark:text-slate-100 sm:p-4"
       >
       {messages.length === 0 ? (
@@ -81,10 +83,10 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({ messages }) => {
             <path d="M5 12H2a10 10 0 0 0 20 0h-3" />
           </svg>
           <p className="text-base font-medium text-slate-800 dark:text-slate-200">
-            No messages yet.
+            {t('noMessagesYet')}
           </p>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            Send a message to start chatting!
+            {t('sendMessageToStart')}
           </p>
        </div>
       ) : (
